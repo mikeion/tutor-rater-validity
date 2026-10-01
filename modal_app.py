@@ -7,6 +7,7 @@ Run from the repo root with the personal workspace, e.g.
     MODAL_PROFILE=mikeion modal run modal_app.py::grpo [--smoke]
     MODAL_PROFILE=mikeion modal run modal_app.py::judge_validity [--smoke]
     MODAL_PROFILE=mikeion modal run modal_app.py::policy_eval [--smoke]
+    MODAL_PROFILE=mikeion modal run modal_app.py::validity_extra [--smoke]
 
 Checkpoints, merged models and result JSON go to the Modal Volume "trm-runs" (mounted at /runs).
 """
@@ -111,6 +112,15 @@ def policy_eval_remote(smoke: bool):
     return result
 
 
+@app.function(image=image, gpu="L40S", volumes=VOL, timeout=3 * 3600)
+def validity_extra_remote(smoke: bool):
+    _path()
+    import validity_extra
+    result = validity_extra.run(smoke=smoke)
+    runs.commit()
+    return result
+
+
 def _show(result):
     print(json.dumps(result, indent=1, default=str))
 
@@ -146,3 +156,8 @@ def judge_validity(smoke: bool = False):
 @app.local_entrypoint()
 def policy_eval(smoke: bool = False):
     _show(policy_eval_remote.remote(smoke))
+
+
+@app.local_entrypoint()
+def validity_extra(smoke: bool = False):
+    _show(validity_extra_remote.remote(smoke))
