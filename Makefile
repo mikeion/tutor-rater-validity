@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: check data baselines
+.PHONY: check data results figure
 
 # Compile every module and run the tests (the data tests are skipped until `make data`).
 check:
@@ -12,7 +12,10 @@ data:
 	$(PYTHON) data/download.py
 	$(PYTHON) data/prepare_data.py
 
-# The no-GPU checks: length and which-tutor baselines, then reward model vs the which-tutor guess.
-baselines:
-	$(PYTHON) eval/validity_extra.py | tee results/eval/baselines.txt
-	$(PYTHON) eval/source_baseline_check.py | tee results/eval/source_baseline.txt
+# Every reported statistic, without a GPU, from the saved per-pair results: writes report.json and report.txt.
+results:
+	$(PYTHON) eval/report.py > results/eval/report.txt
+
+# The README figure (needs matplotlib).
+figure:
+	$(PYTHON) eval/figure.py

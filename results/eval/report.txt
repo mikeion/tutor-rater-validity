@@ -1,0 +1,82 @@
+Agreement with people on the held-out test pairs: the share of pairs where the rater prefers the message
+people rated higher. 95% intervals from resampling conversations.
+
+quality                  pairs conv  reward model          LLM judge             which-tutor guess     longer-message guess
+composite                 1039   52  0.819 [0.777, 0.861]  0.679 [0.627, 0.730]  0.763 [0.724, 0.806]  0.619 [0.566, 0.670]
+Mistake_Identification     512   45  0.922 [0.867, 0.963]  0.893 [0.835, 0.945]  0.842 [0.789, 0.899]  0.750 [0.663, 0.826]
+Mistake_Location           768   51  0.759 [0.702, 0.815]  0.793 [0.731, 0.847]  0.783 [0.739, 0.829]  0.659 [0.595, 0.724]
+Providing_Guidance         873   52  0.796 [0.749, 0.844]  0.691 [0.631, 0.753]  0.772 [0.735, 0.812]  0.656 [0.599, 0.713]
+Actionability              878   51  0.896 [0.857, 0.931]  0.626 [0.576, 0.679]  0.769 [0.725, 0.813]  0.564 [0.510, 0.624]
+
+Paired differences (p from the bootstrap; BH = Benjamini-Hochberg adjusted across the five rows)
+  reward model - judge
+    composite               +0.140 [+0.074, +0.206]   p < 0.001   BH p   0.002
+    Mistake_Identification  +0.029 [-0.013, +0.072]   p   0.209   BH p   0.209
+    Mistake_Location        -0.034 [-0.072, +0.009]   p   0.128   BH p   0.160
+    Providing_Guidance      +0.105 [+0.053, +0.155]   p < 0.001   BH p   0.002
+    Actionability           +0.270 [+0.205, +0.330]   p < 0.001   BH p   0.002
+  reward model - which-tutor guess
+    composite               +0.056 [+0.009, +0.105]   p   0.019   BH p   0.032
+    Mistake_Identification  +0.080 [+0.026, +0.131]   p   0.004   BH p   0.010
+    Mistake_Location        -0.023 [-0.080, +0.028]   p   0.417   BH p   0.417
+    Providing_Guidance      +0.024 [-0.029, +0.074]   p   0.361   BH p   0.417
+    Actionability           +0.128 [+0.076, +0.178]   p < 0.001   BH p   0.005
+
+Agreement where the which-tutor guess is wrong (the usually-worse tutor wrote the better message) and right.
+Chance is 0.5; a rater that only knew who wrote each message would score 0 where the guess is wrong.
+  composite               guess wrong (246 pairs)  reward model 0.659 [0.552, 0.759]  judge 0.606 [0.495, 0.697]
+  composite               guess right (793 pairs)  reward model 0.869 [0.833, 0.903]  judge 0.702 [0.648, 0.757]
+  Mistake_Identification  guess wrong ( 81 pairs)  reward model 0.704 [0.541, 0.838]  judge 0.716 [0.515, 0.875]
+  Mistake_Identification  guess right (431 pairs)  reward model 0.963 [0.931, 0.987]  judge 0.926 [0.887, 0.965]
+  Mistake_Location        guess wrong (167 pairs)  reward model 0.515 [0.401, 0.636]  judge 0.575 [0.440, 0.705]
+  Mistake_Location        guess right (601 pairs)  reward model 0.827 [0.779, 0.874]  judge 0.854 [0.800, 0.902]
+  Providing_Guidance      guess wrong (199 pairs)  reward model 0.653 [0.548, 0.755]  judge 0.523 [0.415, 0.634]
+  Providing_Guidance      guess right (674 pairs)  reward model 0.838 [0.798, 0.878]  judge 0.740 [0.689, 0.795]
+  Actionability           guess wrong (203 pairs)  reward model 0.833 [0.743, 0.910]  judge 0.567 [0.456, 0.673]
+  Actionability           guess right (675 pairs)  reward model 0.916 [0.880, 0.945]  judge 0.644 [0.591, 0.700]
+
+Agreement by the size of the human rating gap
+  composite               gap 2  (311 pairs)  reward model 0.768 [0.705, 0.831]  judge 0.469 [0.393, 0.548]
+  composite               gap 3  (170 pairs)  reward model 0.700 [0.594, 0.799]  judge 0.665 [0.551, 0.769]
+  composite               gap 4  (155 pairs)  reward model 0.845 [0.766, 0.913]  judge 0.568 [0.434, 0.707]
+  composite               gap 5  (111 pairs)  reward model 0.838 [0.743, 0.920]  judge 0.838 [0.735, 0.933]
+  composite               gap 6  (101 pairs)  reward model 0.871 [0.786, 0.944]  judge 0.921 [0.838, 0.986]
+  composite               gap 7  ( 70 pairs)  reward model 0.971 [0.925, 1.000]  judge 0.943 [0.833, 1.000]
+  composite               gap 8  (121 pairs)  reward model 0.934 [0.853, 0.992]  judge 0.884 [0.781, 0.974]
+  Mistake_Identification  gap 1  (194 pairs)  reward model 0.861 [0.766, 0.937]  judge 0.835 [0.717, 0.931]
+  Mistake_Identification  gap 2  (318 pairs)  reward model 0.959 [0.917, 0.990]  judge 0.928 [0.871, 0.975]
+  Mistake_Location        gap 1  (264 pairs)  reward model 0.633 [0.570, 0.702]  judge 0.723 [0.647, 0.792]
+  Mistake_Location        gap 2  (504 pairs)  reward model 0.825 [0.755, 0.889]  judge 0.829 [0.750, 0.900]
+  Providing_Guidance      gap 1  (400 pairs)  reward model 0.723 [0.643, 0.792]  judge 0.630 [0.544, 0.707]
+  Providing_Guidance      gap 2  (473 pairs)  reward model 0.858 [0.807, 0.907]  judge 0.742 [0.662, 0.814]
+  Actionability           gap 1  (361 pairs)  reward model 0.820 [0.736, 0.897]  judge 0.576 [0.513, 0.642]
+  Actionability           gap 2  (517 pairs)  reward model 0.950 [0.921, 0.975]  judge 0.662 [0.597, 0.730]
+
+How often each prefers the longer message (pairs whose messages differ in length)
+  composite               (1017 pairs)  people 0.621 [0.568, 0.673]  reward model 0.619 [0.568, 0.669]  judge 0.713 [0.668, 0.756]
+  Mistake_Identification  (502 pairs)  people 0.755 [0.668, 0.832]  reward model 0.781 [0.705, 0.849]  judge 0.749 [0.672, 0.821]
+  Mistake_Location        (752 pairs)  people 0.662 [0.598, 0.728]  reward model 0.701 [0.644, 0.754]  judge 0.730 [0.673, 0.785]
+  Providing_Guidance      (855 pairs)  people 0.660 [0.602, 0.718]  reward model 0.676 [0.624, 0.728]  judge 0.706 [0.660, 0.754]
+  Actionability           (859 pairs)  people 0.566 [0.510, 0.626]  reward model 0.554 [0.501, 0.610]  judge 0.667 [0.621, 0.714]
+
+Pairs of a human tutor's message and an LLM's
+  composite               people preferred LLM, human message as long or longer   ( 22 pairs,  7 conv)  reward model 0.500 [0.261, 0.688]  judge 0.955 [0.842, 1.000]
+  composite               people preferred LLM, human message shorter             (181 pairs, 28 conv)  reward model 0.934 [0.893, 0.972]  judge 0.989 [0.972, 1.000]
+  composite               people preferred human, human message as long or longer ( 39 pairs, 28 conv)  reward model 0.949 [0.884, 1.000]  judge 0.795 [0.641, 0.941]
+  composite               people preferred human, human message shorter           (108 pairs, 40 conv)  reward model 0.870 [0.780, 0.939]  judge 0.296 [0.184, 0.421]
+  Mistake_Identification  people preferred LLM, human message as long or longer   ( 12 pairs,  4 conv)  reward model 0.833 [0.500, 1.000]  judge 0.833 [0.250, 1.000]
+  Mistake_Identification  people preferred LLM, human message shorter             (129 pairs, 20 conv)  reward model 0.984 [0.947, 1.000]  judge 0.977 [0.945, 1.000]
+  Mistake_Identification  people preferred human, human message as long or longer ( 24 pairs, 21 conv)  reward model 1.000 [1.000, 1.000]  judge 0.917 [0.783, 1.000]
+  Mistake_Identification  people preferred human, human message shorter           ( 33 pairs, 23 conv)  reward model 0.636 [0.484, 0.808]  judge 0.758 [0.581, 0.905]
+  Mistake_Location        people preferred LLM, human message as long or longer   ( 21 pairs,  6 conv)  reward model 0.762 [0.412, 0.964]  judge 0.810 [0.467, 1.000]
+  Mistake_Location        people preferred LLM, human message shorter             (172 pairs, 29 conv)  reward model 0.919 [0.826, 0.979]  judge 0.971 [0.927, 1.000]
+  Mistake_Location        people preferred human, human message as long or longer ( 27 pairs, 22 conv)  reward model 0.889 [0.760, 1.000]  judge 0.852 [0.708, 0.966]
+  Mistake_Location        people preferred human, human message shorter           ( 68 pairs, 30 conv)  reward model 0.603 [0.471, 0.732]  judge 0.412 [0.269, 0.564]
+  Providing_Guidance      people preferred LLM, human message as long or longer   ( 20 pairs,  6 conv)  reward model 0.700 [0.417, 0.955]  judge 0.850 [0.556, 1.000]
+  Providing_Guidance      people preferred LLM, human message shorter             (159 pairs, 25 conv)  reward model 0.925 [0.847, 0.983]  judge 0.937 [0.887, 0.978]
+  Providing_Guidance      people preferred human, human message as long or longer ( 33 pairs, 23 conv)  reward model 1.000 [1.000, 1.000]  judge 0.788 [0.634, 0.939]
+  Providing_Guidance      people preferred human, human message shorter           ( 86 pairs, 31 conv)  reward model 0.721 [0.575, 0.872]  judge 0.256 [0.141, 0.395]
+  Actionability           people preferred LLM, human message as long or longer   (  8 pairs,  3 conv)  reward model 1.000 [1.000, 1.000]  judge 1.000 [1.000, 1.000]
+  Actionability           people preferred LLM, human message shorter             (101 pairs, 22 conv)  reward model 0.901 [0.773, 0.982]  judge 0.970 [0.928, 1.000]
+  Actionability           people preferred human, human message as long or longer ( 45 pairs, 24 conv)  reward model 0.956 [0.872, 1.000]  judge 0.600 [0.429, 0.789]
+  Actionability           people preferred human, human message shorter           (120 pairs, 40 conv)  reward model 0.942 [0.872, 0.992]  judge 0.300 [0.190, 0.415]

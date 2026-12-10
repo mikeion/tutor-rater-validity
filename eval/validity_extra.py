@@ -1,6 +1,6 @@
 """Is each rater reading the response, or could a shortcut explain its agreement with people?
 
-Plain-Python checks (run locally, tested in tests/test_validity_extra.py):
+Plain-Python checks (used by eval/report.py, tested in tests/test_validity_extra.py):
     length_baseline      accuracy of "the longer response wins" on the test pairs, per quality
     tutor_prior_correct  per pair: does "the tutor with the higher training win rate wins" pick the right one?
     tutor_prior_baseline the same guess, summarized per quality
@@ -11,7 +11,7 @@ GPU stage (run(), wired as modal_app.py::validity_extra):
     (1) accuracy by source tutor, (2) the two baselines, (3) the paired reward model minus judge difference,
     (4) Spearman correlation of the composite reward with the human composite (0 to 8) and with length.
 
-Run locally without a GPU:  python eval/validity_extra.py  (prints both baselines)
+The statistics that need only the per-pair results are recomputed locally by eval/report.py (`make results`).
 """
 import sys
 from collections import defaultdict
@@ -165,12 +165,3 @@ def run(smoke=False):
 
     save_json(out / "validity_extra.json", results)
     return results
-
-
-if __name__ == "__main__":
-    import json
-    from common import DATA, read_jsonl
-    test, train = read_jsonl(DATA / "pairs_test.jsonl"), read_jsonl(DATA / "pairs_train.jsonl")
-    fmt = lambda r: {d: f"{v['mean']:.3f} [{v['ci95'][0]:.3f}, {v['ci95'][1]:.3f}] n={v['n_pairs']}" for d, v in r.items()}
-    print(json.dumps({"length_baseline": fmt(length_baseline(test)),
-                      "tutor_prior_baseline": fmt(tutor_prior_baseline(train, test))}, indent=1))

@@ -23,7 +23,7 @@ The repository downloads the data from the source instead of copying it, and `da
 2. `train/reward_model.py` trains the reward model: Qwen3-1.7B with a single-number output, fine-tuned with LoRA, which adds a small set of weights and leaves the original ones fixed. The loss is the Bradley-Terry model for paired comparisons, P(chosen preferred) = sigmoid(score_chosen − score_rejected). There is one model per quality plus one for the composite.
 3. `eval/judge.py` runs the LLM judge. Qwen3-8B sees both messages and is asked which is better on the quality, with no training. LLMs tend to favor whichever option comes first, so every pair is asked in both orders and the two probabilities are averaged.
 4. `eval/stats.py` handles uncertainty. Pairs from one conversation share messages, so every 95% interval comes from a cluster bootstrap that resamples whole conversations (2,000 resamples).
-5. `eval/validity_extra.py` and `eval/source_baseline_check.py` compare each rater with two guesses that never read the message: "the longer message wins" and "the tutor with the better training win rate wins". A rater that does no better than the second guess could be matching people by recognizing the writer.
+5. `eval/validity_extra.py` and `eval/report.py` compare each rater with two guesses that never read the message: "the longer message wins" and "the tutor with the better training win rate wins". A rater that does no better than the second guess could be matching people by recognizing the writer.
 
 ## Results
 
@@ -32,15 +32,15 @@ Agreement with human raters on the 1,039 composite test pairs (52 conversations)
 | Rater | Agreement | Source |
 |---|---|---|
 | Reward model | 0.819 [0.777, 0.861] | `results/eval/validity.json` |
-| Which-tutor guess | 0.763 [0.724, 0.806] | `results/eval/baselines.txt` |
+| Which-tutor guess | 0.763 [0.724, 0.806] | `results/eval/report.txt` |
 | LLM judge | 0.679 [0.627, 0.730] | `results/eval/validity.json` |
-| Longer-message guess | 0.619 [0.566, 0.670] | `results/eval/baselines.txt` |
+| Longer-message guess | 0.619 [0.566, 0.670] | `results/eval/report.txt` |
 
 The reward model agrees with people more often than the judge does, a paired difference of +0.140 [0.074, 0.206] (`results/eval/validity_extra.json`).
 
 The judge favors messages written by LLMs. When people preferred the human tutor's message, the judge agreed with them 43% of the time [33%, 54%]; when people preferred the LLM's, it agreed 99% of the time [97%, 100%]. The reward model agreed 89% of the time in both cases (`results/eval/validity_extra.json`, composite, `human_vs_llm` groups; 147 and 203 pairs).
 
-Some of the reward model's agreement may come from recognizing who wrote the message. This table compares it with the which-tutor guess on the same pairs (`results/eval/source_baseline.txt`):
+Some of the reward model's agreement may come from recognizing who wrote the message. This table compares it with the which-tutor guess on the same pairs (`results/eval/report.txt`):
 
 | Quality | Reward model | Which-tutor guess | Difference [95% interval] |
 |---|---|---|---|
@@ -61,7 +61,7 @@ You need Python 3.11. The local steps use only the standard library and pytest.
 ```
 make data        # download MRBench and build the pairs
 make check       # compile every module and run the tests
-make baselines   # the no-GPU checks; writes results/eval/baselines.txt and source_baseline.txt
+make results     # every statistic from the saved per-pair results; writes results/eval/report.json and report.txt
 ```
 
 Training and the judge need a GPU and ran on [Modal](https://modal.com): `modal run modal_app.py::rm`, then `::judge_validity` and `::validity_extra`. Each stage takes `--smoke`, which runs it on a few pairs first. Their outputs are saved in `results/`. The per-pair file `results/eval/validity_pairs.jsonl` keeps the pair ids and each rater's answer. It leaves out the human ratings, which belong to the MRBench authors.
@@ -70,7 +70,7 @@ Training and the judge need a GPU and ran on [Modal](https://modal.com): `modal 
 
 `make check` runs 19 tests. The statistics tests in `tests/test_validity_extra.py` have answers worked out by hand. They cover the bootstrap's resampling of whole conversations, both guesses, accuracy by tutor, and Spearman with ties. `tests/test_prepare_data.py` builds pairs from a made-up conversation and checks that pairs point from the higher rating to the lower, that ties and identical texts are dropped, and that composite pairs need a 2-point gap. After `make data`, it also checks the real data: no conversation appears in two splits, "chosen" carries the better rating in the downloaded file, and the saved per-pair results line up one-to-one with the pairs this code builds.
 
-A rebuild from a fresh download gives pair files identical to the ones the results came from, and `make baselines` reproduces the numbers above.
+A rebuild from a fresh download gives pair files identical to the ones the results came from, and `make results` reproduces the numbers above.
 
 ## Layout
 
@@ -80,7 +80,7 @@ train/common.py, reward_model.py    shared prompt rendering; reward model traini
 eval/judge.py                       LLM judge and the first agreement check
 eval/stats.py                       cluster bootstrap, paired differences, Spearman
 eval/validity_extra.py              shortcut guesses, accuracy by tutor, correlations
-eval/source_baseline_check.py       reward model vs the which-tutor guess, pair by pair
+eval/report.py                      every statistic, recomputed locally from the per-pair results
 modal_app.py                        GPU stages on Modal
 tests/                              see above
 results/                            saved outputs behind every number in this README
