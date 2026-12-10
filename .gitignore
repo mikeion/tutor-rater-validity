@@ -4,3 +4,5 @@ runs/
 __pycache__/
 .pytest_cache/
 .env*
+# working notes for planning sessions; kept local
+docs/plans/

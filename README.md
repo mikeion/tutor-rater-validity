@@ -8,7 +8,9 @@ Each test item is a pair: two candidate next messages from different tutors, rep
 
 Automated ratings of tutoring are used to compare AI tutors with each other and with human tutors, to give tutors and teachers feedback on their talk (Demszky et al., 2021, built such a measure for teacher uptake), and as the reward that trains AI tutors. In each use the rating stands in for a human judgment, so it needs the evidence a human-scored measure would need: that the scores reflect the quality being rated and not something else. Educational measurement calls that something else construct-irrelevant variance (AERA, APA & NCME, 2014). For automated scoring, Williamson, Xi and Breyer (2012) ask two questions: does the scoring model agree with people, and do its scores depend on features outside what is being measured?
 
-The benchmark this project uses, and the shared task built on it, answer the first question with agreement scores. Agreement alone cannot tell reading from a shortcut. If something easy to detect predicts the human rating, a rater can agree with people by detecting it.
+The benchmark this project uses, and the shared task built on it, answer the first question with agreement scores. Agreement alone cannot tell whether a rater judged the message or took a shortcut.
+
+A shortcut is a feature that predicts the human rating across many messages without being the quality that was rated. In this data the main one is the writer. In the composite training pairs, Llama-3.1-405B's message won 80% of the comparisons it was in, and Phi-3's won 9% (the win rates the which-tutor guess below uses, from `data/processed/pairs_train.jsonl`). A rater that learned to recognize Phi-3's style and rank it low would agree with people on most pairs involving Phi-3 without checking whether a given message points to the student's mistake. The writer is still related to quality, since some tutors do write better messages on average. The shortcut is using the writer's average in place of judging the message itself, and it fails whenever a usually-good tutor writes a weak message, or the rater meets a tutor it has not seen. Length works the same way: people preferred the longer message in 62% of composite test pairs, so "pick the longer one" is right more often than not. Machine learning calls a model's reliance on such features shortcut learning (Geirhos et al., 2020).
 
 ## What earlier work found, and what it left open
 
@@ -332,6 +334,8 @@ Benjamini, Y., & Hochberg, Y. (1995). Controlling the false discovery rate: A pr
 Bradley, R. A., & Terry, M. E. (1952). Rank analysis of incomplete block designs: I. The method of paired comparisons. *Biometrika, 39*(3/4), 324-345.
 
 Demszky, D., Liu, J., Mancenido, Z., Cohen, J., Hill, H., Jurafsky, D., & Hashimoto, T. (2021). Measuring conversational uptake: A case study on student-teacher interactions. *Proceedings of ACL-IJCNLP 2021*, 1638-1653. https://doi.org/10.18653/v1/2021.acl-long.130
+
+Geirhos, R., Jacobsen, J.-H., Michaelis, C., Zemel, R., Brendel, W., Bethge, M., & Wichmann, F. A. (2020). Shortcut learning in deep neural networks. *Nature Machine Intelligence, 2*(11), 665-673.
 
 Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., & Chen, W. (2022). LoRA: Low-rank adaptation of large language models. *ICLR 2022*.
 
