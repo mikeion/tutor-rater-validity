@@ -1,4 +1,6 @@
-# Local checks (data prep, baselines, tests) use only the standard library plus pytest.
+# Local checks (data prep, every statistic in results/eval/report.json, tests) use only the standard library plus pytest.
 pytest>=8
+# Optional: the README figure (make figure).
+matplotlib>=3.8
 # The GPU stages run in the Modal image defined in modal_app.py, which pins its own versions.
 modal>=1.0
