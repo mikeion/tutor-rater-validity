@@ -48,8 +48,8 @@ def load(scored_path=ROOT / "results" / "eval" / "validity_pairs.jsonl"):
     if [tuple(p[k] for k in PAIR_KEY) for p in test] != [tuple(s[k] for k in PAIR_KEY) for s in scored]:
         raise SystemExit(f"{scored_path} does not describe the pairs in pairs_test.jsonl, in the same order")
     guess = tutor_prior_correct(train, test)
-    return [p | {"reward_model": s["rm_correct"], "judge": s["judge_correct"], "which_tutor": g}
-            for p, s, g in zip(test, scored, guess)]
+    return [p | {"reward_model": s["rm_correct"], "judge": s["judge_correct"], "judge_p_chosen": s["judge_p_chosen"],
+                 "which_tutor": g} for p, s, g in zip(test, scored, guess)]
 
 
 def boot(rows, key):
