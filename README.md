@@ -1,16 +1,16 @@
 # Do automated raters of tutoring read the message, or recognize who wrote it?
 
-This project checks two automated raters of math tutoring against human ratings and asks why they agree with people when they do: because they read the tutor's message, or because they recognize which tutor wrote it. One rater is a small open-weight model I fine-tuned on the human ratings (a reward model). The other is a larger model asked to judge with no training (an LLM judge). The code downloads a public benchmark, builds paired comparisons, trains and runs both models on a rented GPU, and recomputes every reported statistic from saved per-pair results on a laptop, with a test for each statistic.
+This project checks two automated raters of math tutoring against human ratings and asks why they agree with people when they do: because they read the tutor's message, or because they recognize which tutor wrote it. One rater is a small open-weight model I fine-tuned on the human ratings (a *reward model*). The other is a larger model asked to judge with no training (an *LLM judge*). The code downloads a public benchmark, builds paired comparisons, trains and runs both models on a rented GPU, and recomputes every reported statistic from saved per-pair results on a laptop, with a test for each statistic.
 
-Each test item is a pair: two candidate next messages from different tutors, replying to the same student mistake, that people rated differently. A rater agrees with people on a pair when it prefers the message they rated higher, so a coin flip agrees 50% of the time. No test conversation was used in training.
+Each test item is a *pair*: two candidate next messages from different tutors, replying to the same student mistake, that people rated differently. People rated each message on four qualities (listed under Data), and most results use the *composite score*, the sum of the four ratings from 0 to 8. A rater *agrees with people* on a pair when it prefers the message they rated higher, so a coin flip agrees 50% of the time. No test conversation was used in training.
 
 ## Why this question matters
 
-Automated ratings of tutoring are used to compare AI tutors with each other and with human tutors, to give tutors and teachers feedback on their talk (Demszky et al., 2021, built such a measure for teacher uptake), and as the reward that trains AI tutors. In each use the rating stands in for a human judgment, so it needs the evidence a human-scored measure would need: that the scores reflect the quality being rated and not something else. Educational measurement calls that something else construct-irrelevant variance (AERA, APA & NCME, 2014). For automated scoring, Williamson, Xi and Breyer (2012) ask two questions: does the scoring model agree with people, and do its scores depend on features outside what is being measured?
+Automated ratings of tutoring are used to compare AI tutors with each other and with human tutors, to give tutors and teachers feedback on their talk (Demszky et al., 2021, built such a measure for teacher uptake), and as the reward that trains AI tutors. In each use the rating stands in for a human judgment, so it needs the evidence a human-scored measure would need: that the scores reflect the quality being rated and not something else. Educational measurement calls that something else *construct-irrelevant variance* (AERA, APA & NCME, 2014). For automated scoring, Williamson, Xi and Breyer (2012) ask two questions: does the scoring model agree with people, and do its scores depend on features outside what is being measured?
 
 The benchmark this project uses, and the shared task built on it, answer the first question with agreement scores. Agreement alone cannot tell whether a rater judged the message or took a shortcut.
 
-A shortcut is a feature that predicts the human rating across many messages without being the quality that was rated. In this data the main one is the writer. In the composite training pairs, Llama-3.1-405B's message won 80% of the comparisons it was in, and Phi-3's won 9% (the win rates the which-tutor guess below uses, from `data/processed/pairs_train.jsonl`). A rater that learned to recognize Phi-3's style and rank it low would agree with people on most pairs involving Phi-3 without checking whether a given message points to the student's mistake. The writer is still related to quality, since some tutors do write better messages on average. The shortcut is using the writer's average in place of judging the message itself, and it fails whenever a usually-good tutor writes a weak message, or the rater meets a tutor it has not seen. Length works the same way: people preferred the longer message in 62% of composite test pairs, so "pick the longer one" is right more often than not. Machine learning calls a model's reliance on such features shortcut learning (Geirhos et al., 2020).
+A *shortcut* is a feature that predicts the human rating across many messages without being the quality that was rated. In this data the main one is the writer. In the composite training pairs, Llama-3.1-405B's message won 80% of the comparisons it was in, and Phi-3's won 9% (the win rates the which-tutor guess below uses, from `data/processed/pairs_train.jsonl`). A rater that learned to recognize Phi-3's style and rank it low would agree with people on most pairs involving Phi-3 without checking whether a given message points to the student's mistake. The writer is still related to quality, since some tutors do write better messages on average. The shortcut is using the writer's average in place of judging the message itself, and it fails whenever a usually-good tutor writes a weak message, or the rater meets a tutor it has not seen. Length works the same way: people preferred the longer message in 62% of composite test pairs, so "pick the longer one" is right more often than not. Machine learning calls a model's reliance on such features *shortcut learning* (Geirhos et al., 2020).
 
 ## What earlier work found, and what it left open
 
@@ -22,9 +22,9 @@ Put together, these findings raise a question I did not find tested in either pa
 
 ## What this project adds
 
-- A baseline for the writer shortcut. A guess that knows only which tutor wrote each message, and how often each tutor won in the training pairs, is scored on the same test pairs as the two raters. A rater that reads the message should beat this guess, and should stay above chance on the pairs where the guess fails because the usually-worse tutor wrote the better message.
-- An account of why the prompted judge fails. Splitting its errors by which message people preferred and which message was longer shows that most of them follow length.
-- A comparison of training and prompting on the same pairs: a 1.7-billion-parameter model trained on about 4,000 rated pairs against an 8-billion-parameter model with no training, with paired tests and with intervals that resample whole conversations.
+- I compare each rater with a guess that never reads the message, the *which-tutor guess*. It knows only which tutor wrote each message and how often that tutor won in the training pairs, and it is scored on the same test pairs as the two raters. A rater that judges the message itself should beat this guess. It should also do better than chance on the pairs where the guess is wrong, which are the pairs where the tutor who usually loses wrote the better message.
+- I show why the prompted judge disagrees with people. Splitting its errors by which message people preferred and which message was longer shows that most of them come from preferring the longer message.
+- I compare training with prompting on the same pairs: a 1.7-billion-parameter model trained on about 4,000 rated pairs against an 8-billion-parameter model with no training, with paired tests and with intervals that resample whole conversations.
 
 ## Research questions and answers
 
@@ -42,7 +42,7 @@ Mostly because it prefers longer messages. It prefers the longer message in 71% 
 
 ![Bar chart: share of 1,039 composite test pairs where each rater or guess picks the message people rated higher. Reward model 82%, which-tutor guess 76%, LLM judge 68%, longer-message guess 62%, coin flip 50%.](results/figures/agreement.png)
 
-The gray bars never read the message. A rater that only recognized the writer could reach the which-tutor bar; the reward model's 6-point lead over it is what recognizing the writer cannot explain.
+The gray bars never read the message. A rater that only recognized who wrote each message could score as high as the which-tutor guess. The reward model scores 6 points higher, and that part of its agreement cannot come from recognizing the writer.
 
 ![Bar chart: on composite pairs of a human tutor's message and a longer LLM message, how often each rater sides with people. People preferred the human's message (108 pairs): reward model 87%, LLM judge 30%. People preferred the LLM's message (181 pairs): reward model 93%, LLM judge 99%.](results/figures/length.png)
 
@@ -54,7 +54,7 @@ A rater's agreement with people should be read against what a guess gets without
 
 A prompted LLM judge can favor AI tutors over human tutors because of length. This judge prefers longer messages more than people do, so it scored LLM messages above human tutors' messages even where people preferred the human's. Used as an outcome measure, it would make AI tutors look better than people rated them. Used as a reward, it would train AI tutors to write longer messages.
 
-Training on the human ratings removed the length bias in this data: the reward model prefers the longer message about as often as people do (62%). It did not remove the writer shortcut on two of the four qualities.
+Training on the human ratings removed the length bias in this data: the reward model prefers the longer message about as often as people do (62%). On two of the four qualities, though, it still did no better than the guess based on who wrote the message.
 
 ## Where this fits in my research
 
@@ -67,7 +67,7 @@ The other projects ask the same question of different tools and data:
 - Tests of whether LLM-generated tutoring conversations can stand in for real ones: how well a classifier can tell them apart, as a measure of fidelity (Ion & Collins-Thompson, 2026a), and validity criteria for replacing human data with synthetic data (Ion & Collins-Thompson, 2026b).
 - Generating synthetic expert conversations by training against a reward built from real ones (Asthana, Ion & Collins-Thompson, 2026).
 
-This project asks that question of automated raters. The answer matters for the rest of the program: studying tutoring quality across MathMentorDB would need an automated rater, and a generator trained against a reward model inherits that reward model's shortcuts.
+This project asks that question of automated raters. The answer matters for the rest of the program: studying tutoring quality across MathMentorDB would need an automated rater, and a generator trained against a reward model is pushed toward whatever that reward model favors, such as one tutor's style or longer messages.
 
 ## Data
 
@@ -106,7 +106,7 @@ For test pair $`i`$, let $`a_i = 1`$ if a rater prefers $`m_i^+`$ and $`a_i = 0`
 
 ### Reward model (`train/reward_model.py`)
 
-The reward model gives each message one number, its reward $`r(x_c, m)`$, and assumes that the chance people prefer one message to another depends only on the difference between their rewards:
+The reward model gives each message one number, its *reward* $`r(x_c, m)`$, and assumes that the chance people prefer one message to another depends only on the difference between their rewards:
 
 ```math
 P\big(m^+ \text{ preferred to } m^- \mid x_c\big) = \sigma\big(r(x_c, m^+) - r(x_c, m^-)\big), \qquad \sigma(z) = \frac{1}{1 + e^{-z}}.
@@ -159,7 +159,7 @@ Suppose the judge adds the same amount $`b`$ to whichever message comes first, s
 
 ### The two guesses (`eval/validity_extra.py`)
 
-Neither guess reads the message. The longer-message guess prefers the message with more words. The which-tutor guess uses one number per tutor and quality, the tutor's win rate in the training pairs:
+Neither guess reads the message. The *longer-message guess* prefers the message with more words. The which-tutor guess uses one number per tutor and quality, the tutor's win rate in the training pairs:
 
 ```math
 w_q(t) = \frac{\text{number of training pairs on quality } q \text{ that tutor } t \text{ won}}{\text{number of training pairs on quality } q \text{ that include tutor } t}.
