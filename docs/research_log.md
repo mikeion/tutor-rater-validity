@@ -1,0 +1,11 @@
+# Research log
+
+A dated summary of how the analysis developed, drawn from the project's working notes and commits. The early commits also contain training code (SFT, DPO, GRPO) that was later removed to keep this repository to the rater analysis.
+
+**2026-09-27.** Planned the project on public tutoring data and set up GPU runs on Modal. Split by conversation, since messages in one conversation share context. Found that the MRBench V2 and BEA 2025 dev labels are identical copies on the 1,493 responses they share, so the data give no estimate of agreement between human raters. Stopped tracking derived data until the MRBench license is confirmed. First results: on the 1,039 composite test pairs, the reward model agreed with people 0.819 [0.777, 0.861] of the time and the LLM judge 0.679 [0.627, 0.730].
+
+**2026-10-01.** Added checks the first pass had missed: a longer-message guess, a which-tutor guess, accuracy by tutor, and correlations with length. The which-tutor guess reached 0.763 on the composite, above the judge. The judge agreed with people 43% of the time when they preferred the human tutor's message and 99% when they preferred the LLM's. Recorded at the time that the reward model "is not a source or length shortcut", because its overall accuracy was above both guesses.
+
+**2026-12-09.** Compared the reward model with the which-tutor guess pair by pair, with intervals from resampling conversations (`eval/source_baseline_check.py`). The composite difference is +0.056 [0.009, 0.105], but on providing guidance (+0.024 [−0.029, 0.074]) and mistake location (−0.023 [−0.080, 0.028]) the reward model is not distinguishable from the guess. This narrows the 10-01 conclusion: for those two qualities, the reward model's agreement with people may come from recognizing the source.
+
+**2026-12-10.** Narrowed the repository to the rater analysis. The data are now downloaded at run time and checked against the original files' hashes, and the shared statistics moved to `eval/stats.py` with tests whose answers are worked out by hand. A rebuild from a fresh download gives pair files identical to the originals, `make baselines` reproduces the reported numbers, and each GPU stage was rerun in smoke mode on Modal to check the cleaned code end to end.

@@ -1,0 +1,16 @@
+{
+ "length_baseline": {
+  "Actionability": "0.564 [0.510, 0.624] n=878",
+  "Mistake_Identification": "0.750 [0.663, 0.826] n=512",
+  "Mistake_Location": "0.659 [0.595, 0.724] n=768",
+  "Providing_Guidance": "0.656 [0.599, 0.713] n=873",
+  "composite": "0.619 [0.566, 0.670] n=1039"
+ },
+ "tutor_prior_baseline": {
+  "Actionability": "0.769 [0.725, 0.813] n=878",
+  "Mistake_Identification": "0.842 [0.789, 0.899] n=512",
+  "Mistake_Location": "0.783 [0.739, 0.829] n=768",
+  "Providing_Guidance": "0.772 [0.735, 0.812] n=873",
+  "composite": "0.763 [0.724, 0.806] n=1039"
+ }
+}
