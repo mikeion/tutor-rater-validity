@@ -7,8 +7,8 @@ import random
 from collections import defaultdict
 
 
-def cluster_bootstrap(values, clusters, n_boot=2000, seed=0):
-    """Mean and 95% percentile interval, resampling clusters with replacement."""
+def _resampled_means(values, clusters, n_boot, seed):
+    """Sorted means of n_boot resamples that draw whole clusters with replacement."""
     by = defaultdict(list)
     for v, c in zip(values, clusters):
         by[c].append(v)
@@ -18,14 +18,41 @@ def cluster_bootstrap(values, clusters, n_boot=2000, seed=0):
     for _ in range(n_boot):
         sample = [v for k in (rng.choice(keys) for _ in keys) for v in by[k]]
         stats.append(sum(sample) / len(sample))
-    stats.sort()
+    return sorted(stats), len(keys)
+
+
+def cluster_bootstrap(values, clusters, n_boot=2000, seed=0):
+    """Mean and 95% percentile interval, resampling clusters with replacement."""
+    stats, n_clusters = _resampled_means(values, clusters, n_boot, seed)
     return {"mean": sum(values) / len(values), "ci95": [stats[int(0.025 * n_boot)], stats[int(0.975 * n_boot)]],
-            "n_pairs": len(values), "n_clusters": len(keys)}
+            "n_pairs": len(values), "n_clusters": n_clusters}
 
 
 def paired_difference(correct_a, correct_b, clusters, n_boot=2000, seed=0):
-    """Mean of (a - b) per pair with a 95% interval from resampling clusters (conversations)."""
-    return cluster_bootstrap([a - b for a, b in zip(correct_a, correct_b)], clusters, n_boot=n_boot, seed=seed)
+    """Mean of (a - b) per pair, a 95% interval and a two-sided p-value for a difference of 0.
+
+    Both come from the same resamples of whole clusters (conversations). The p-value is twice the share of
+    resampled means on the far side of 0, with the usual +1 correction so it is never exactly 0:
+    p = min(1, 2 * (min(#{d* <= 0}, #{d* >= 0}) + 1) / (n_boot + 1)).
+    """
+    diffs = [a - b for a, b in zip(correct_a, correct_b)]
+    out = cluster_bootstrap(diffs, clusters, n_boot=n_boot, seed=seed)
+    stats, _ = _resampled_means(diffs, clusters, n_boot, seed)
+    tail = min(sum(d <= 0 for d in stats), sum(d >= 0 for d in stats))
+    out["p_two_sided"] = min(1.0, 2 * (tail + 1) / (n_boot + 1))
+    return out
+
+
+def benjamini_hochberg(pvals):
+    """Benjamini-Hochberg adjusted p-values (false discovery rate), returned in the input order."""
+    m = len(pvals)
+    order = sorted(range(m), key=lambda i: pvals[i])
+    adjusted, running = [0.0] * m, 1.0
+    for rank in range(m, 0, -1):
+        i = order[rank - 1]
+        running = min(running, pvals[i] * m / rank)
+        adjusted[i] = running
+    return adjusted
 
 
 def _ranks(x):

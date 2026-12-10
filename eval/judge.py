@@ -59,7 +59,17 @@ def judge_pairs(model, tok, items, batch_size=8):
         with torch.no_grad():
             logits = model(**enc).logits[:, -1, :].float()
         p_a += torch.softmax(logits[:, [id_a, id_b]], dim=-1)[:, 0].tolist()
-    return [(p_a[2 * k] + (1 - p_a[2 * k + 1])) / 2 for k in range(len(items))]
+    return order_average(p_a)
+
+
+def order_average(p_a):
+    """P(first better), averaged over both orders.
+
+    p_a alternates P("A") for the prompt (first, second) and for the prompt (second, first). In the second
+    prompt the first response is B, so its probability of being better is 1 - P("A"). A judge that always
+    favors position A by the same amount gets 0.5 for every pair.
+    """
+    return [(p_a[2 * k] + (1 - p_a[2 * k + 1])) / 2 for k in range(len(p_a) // 2)]
 
 
 def validity(smoke=False):

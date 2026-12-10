@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "eval"))
-from stats import cluster_bootstrap, paired_difference, spearman, within_conversation_spearman  # noqa: E402
+from stats import benjamini_hochberg, cluster_bootstrap, paired_difference, spearman, within_conversation_spearman  # noqa: E402
 from validity_extra import accuracy_by_tutor, length_baseline, tutor_prior_baseline, tutor_prior_correct  # noqa: E402
 
 
@@ -74,3 +74,20 @@ def test_cluster_bootstrap_resamples_whole_conversations():
     r = cluster_bootstrap([1, 1, 0], ["x", "x", "y"], n_boot=400)
     assert r["n_clusters"] == 2 and r["n_pairs"] == 3
     assert r["ci95"][0] == 0.0 and r["ci95"][1] == 1.0
+
+
+def test_paired_difference_p_value():
+    # Every pair favors a, in 20 conversations: every resample has a positive mean, so the tail count is 0
+    # and p = 2 * (0 + 1) / (n_boot + 1).
+    r = paired_difference([1] * 20, [0] * 20, [str(i) for i in range(20)], n_boot=999)
+    assert r["p_two_sided"] == 2 / 1000
+    # Identical raters: every resampled difference is exactly 0, so both tails hold all of them and p = 1.
+    assert paired_difference([1, 0, 1], [1, 0, 1], ["x", "y", "z"], n_boot=200)["p_two_sided"] == 1.0
+
+
+def test_benjamini_hochberg_by_hand():
+    # Sorted: 0.01 (rank 1), 0.03 (2), 0.04 (3), 0.20 (4); m = 4.
+    # Raw p * m / rank: 0.04, 0.06, 0.0533, 0.20; then a running minimum from the largest rank down.
+    adj = benjamini_hochberg([0.01, 0.04, 0.03, 0.20])
+    expected = [0.04, 0.04 * 4 / 3, 0.04 * 4 / 3, 0.20]
+    assert all(abs(a - e) < 1e-12 for a, e in zip(adj, expected))
