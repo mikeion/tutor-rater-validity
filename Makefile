@@ -16,6 +16,6 @@ data:
 results:
 	$(PYTHON) eval/report.py > results/eval/report.txt
 
-# The README figure (needs matplotlib).
+# The two README figures (needs matplotlib).
 figure:
 	$(PYTHON) eval/figure.py

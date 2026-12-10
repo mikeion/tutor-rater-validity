@@ -5,8 +5,8 @@ judge picked the message people rated higher (results/eval/validity_pairs.jsonl)
 pairs built by data/prepare_data.py and computes, per quality:
 
     agreement            reward model, judge, which-tutor guess, longer-message guess
-    differences          reward model minus judge and minus the which-tutor guess, with Benjamini-Hochberg
-                         adjusted p-values across the five qualities
+    differences          reward model minus judge, and each rater minus the which-tutor guess, with
+                         Benjamini-Hochberg adjusted p-values across the five qualities
     by_gap               agreement by the size of the human rating gap (1 = "Yes" vs "To some extent")
     guess_wrong/right    agreement on pairs where the which-tutor guess is wrong / right. Chance is 0.5; a rater
                          that only knew the source would score 0 on the pairs where the guess is wrong.
@@ -110,7 +110,9 @@ def quality_report(rows):
                 [r["reward_model"] for r in rows], [r["judge"] for r in rows], [r["conversation_id"] for r in rows]),
             "reward_model_minus_which_tutor": paired_difference(
                 [r["reward_model"] for r in rows], [r["which_tutor"] for r in rows],
-                [r["conversation_id"] for r in rows])},
+                [r["conversation_id"] for r in rows]),
+            "judge_minus_which_tutor": paired_difference(
+                [r["judge"] for r in rows], [r["which_tutor"] for r in rows], [r["conversation_id"] for r in rows])},
         "by_gap": by_group(rows, gap, RATERS),
         "guess_wrong": {k: boot([r for r in rows if r["which_tutor"] == 0.0], k) for k in RATERS},
         "guess_right": {k: boot([r for r in rows if r["which_tutor"] == 1.0], k) for k in RATERS},
@@ -122,7 +124,7 @@ def quality_report(rows):
 
 def build(rows):
     report = {d: quality_report([r for r in rows if r["dimension"] == d]) for d in ORDER}
-    for name in ["reward_model_minus_judge", "reward_model_minus_which_tutor"]:
+    for name in ["reward_model_minus_judge", "reward_model_minus_which_tutor", "judge_minus_which_tutor"]:
         diffs = [report[d]["differences"][name] for d in ORDER]
         for diff, adj in zip(diffs, benjamini_hochberg([x["p_two_sided"] for x in diffs])):
             diff["p_bh"] = adj
@@ -151,7 +153,8 @@ def show(report):
 
     out += ["", "Paired differences (p from the bootstrap; BH = Benjamini-Hochberg adjusted across the five rows)"]
     for name, label in [("reward_model_minus_judge", "reward model - judge"),
-                        ("reward_model_minus_which_tutor", "reward model - which-tutor guess")]:
+                        ("reward_model_minus_which_tutor", "reward model - which-tutor guess"),
+                        ("judge_minus_which_tutor", "judge - which-tutor guess")]:
         out.append(f"  {label}")
         for d in ORDER:
             x = report[d]["differences"][name]
