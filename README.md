@@ -86,6 +86,10 @@ tests/                              see above
 results/                            saved outputs behind every number in this README
 ```
 
+## Related work
+
+This project belongs to a larger question I work on: when can a model stand in for people in education research, and how would we check? Ion and Collins-Thompson (2026a) measure whether a classifier can tell synthetic tutoring conversations from real ones, and Ion and Collins-Thompson (2026b) set out validity criteria for when synthetic data can replace human data. Asthana, Ion and Collins-Thompson (2026) generate synthetic expert conversations by sampling in proportion to a reward built from real conversations, because maximizing a proxy quality reward pushes generation toward the dominant style. The reward model here is the kind of proxy reward a generator could be trained against. If such a reward shared the judge's preference for LLM-written messages, a model trained to maximize it would learn that preference too.
+
 ## Contribution
 
 `docs/research_log.md` and the commit history show how the analysis developed, including a December check that narrowed an October conclusion.
@@ -93,6 +97,12 @@ results/                            saved outputs behind every number in this RE
 [Confirm or edit.] I designed this project: the question, the conversation-level splits, the shortcut checks and the bootstrap. I read and checked every result, including the which-tutor comparison that limits the main finding. I used Claude Code, an AI coding assistant, to write most of the code to my specifications and to run the jobs. The data are from Maurya et al. (2025), and the models are the open-weight Qwen3-1.7B and Qwen3-8B.
 
 ## References
+
+Asthana, S., Ion, M., & Collins-Thompson, K. (2026). Beyond mode collapse: Generating diverse synthetic expert conversations via generative flow networks. arXiv:2609.38359.
+
+Ion, M., & Collins-Thompson, K. (2026a). Measuring simulation fidelity via statistical detectability: A diagnostic framework for AI-generated tutoring conversations. *L@S '26*. https://doi.org/10.1145/3774398.3811608
+
+Ion, M., & Collins-Thompson, K. (2026b). When can synthetic data replace human data? Validity criteria for tutoring dialogues. Coordinated paper session "Simulating student responses with LLMs: Diverse purposes, designs, and evaluation frameworks," *NCME 2027*.
 
 Kochmar, E., et al. (2025). Findings of the BEA 2025 shared task on pedagogical ability assessment of AI-powered tutors. arXiv:2507.10579.
 
