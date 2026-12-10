@@ -1,49 +1,33 @@
 """Does each reward model beat a "which tutor wrote it" guess on the same test pairs? (no GPU)
 
-The tutor-prior baseline in validity_extra.py predicts the winner of a test pair from each tutor's win rate
-in the training pairs of the same dimension. It reached 0.763 on the composite, above the Qwen3-8B judge, so
-the reward model's accuracy could come from recognizing which tutor wrote a response. This script compares
+The which-tutor guess (validity_extra.tutor_prior_correct) predicts the winner of a test pair from each tutor's
+win rate in the training pairs of the same quality. On the composite it reached 0.763, above the LLM judge,
+so the reward model's accuracy could come from recognizing which tutor wrote a response. This script compares
 the two on the same pairs:
 
     RM - prior   paired difference per pair, 95% interval from resampling conversations
-    prior wrong  RM accuracy on pairs where the guess picks the rejected response (the usually-worse tutor
-                 wrote the better one). A model that only knew the source would score near 0 here.
+    prior wrong  reward-model accuracy on pairs where the guess picks the rejected response (the usually-worse
+                 tutor wrote the better one). A model that only knew the source would score near 0 here.
 
-Inputs: data/processed/pairs_{train,test}.jsonl and results/eval/validity_pairs.jsonl (per-pair RM and judge
-correctness from the validity_extra Modal stage; download with
-MODAL_PROFILE=mikeion modal volume get trm-runs eval/validity_pairs.jsonl results/eval/validity_pairs.jsonl).
+Inputs: data/processed/pairs_{train,test}.jsonl (from data/prepare_data.py) and results/eval/validity_pairs.jsonl
+(per-pair reward-model and judge correctness from the GPU stage modal_app.py::validity_extra).
 
 Run: python eval/source_baseline_check.py
 """
 import json
 import sys
-from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).parent.parent
+ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "eval"), str(ROOT / "train")]
-from judge import cluster_bootstrap  # noqa: E402
+from stats import cluster_bootstrap  # noqa: E402
+from validity_extra import tutor_prior_correct  # noqa: E402
 
 DIMS = ["composite", "Actionability", "Providing_Guidance", "Mistake_Identification", "Mistake_Location"]
 
 
 def read_jsonl(path):
     return [json.loads(line) for line in open(path)]
-
-
-def prior_correct(train_pairs, test_pairs):
-    """Per test pair: 1 if the tutor with the higher training win rate is the chosen one, 0 if not, 0.5 on ties."""
-    wins = defaultdict(lambda: [0, 0])
-    for p in train_pairs:
-        wins[(p["dimension"], p["tutor_chosen"])][0] += 1
-        wins[(p["dimension"], p["tutor_chosen"])][1] += 1
-        wins[(p["dimension"], p["tutor_rejected"])][1] += 1
-    rate = lambda d, t: wins[(d, t)][0] / wins[(d, t)][1] if wins[(d, t)][1] else 0.5
-    out = []
-    for p in test_pairs:
-        rc, rr = rate(p["dimension"], p["tutor_chosen"]), rate(p["dimension"], p["tutor_rejected"])
-        out.append(1.0 if rc > rr else 0.5 if rc == rr else 0.0)
-    return out
 
 
 def main():
@@ -54,7 +38,7 @@ def main():
     for a, b in zip(test, scored):
         assert (a["conversation_id"], a["dimension"], a["tutor_chosen"], a["tutor_rejected"]) == \
                (b["conversation_id"], b["dimension"], b["tutor_chosen"], b["tutor_rejected"])
-    prior = prior_correct(train, test)
+    prior = tutor_prior_correct(train, test)
     fmt = lambda b: f"{b['mean']:.3f} [{b['ci95'][0]:.3f}, {b['ci95'][1]:.3f}]"
     for d in DIMS:
         idx = [i for i, p in enumerate(test) if p["dimension"] == d]

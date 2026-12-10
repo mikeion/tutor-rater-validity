@@ -2,8 +2,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "eval"))
-from validity_extra import (accuracy_by_tutor, length_baseline, paired_difference, spearman,  # noqa: E402
-                            tutor_prior_baseline, within_conversation_spearman)
+from stats import cluster_bootstrap, paired_difference, spearman, within_conversation_spearman  # noqa: E402
+from validity_extra import accuracy_by_tutor, length_baseline, tutor_prior_baseline, tutor_prior_correct  # noqa: E402
 
 
 def pair(cid, chosen, rejected, dim="composite", tc="GPT4", tr="Phi3"):
@@ -54,3 +54,23 @@ def test_spearman_with_ties():
 def test_within_conversation_spearman_skips_constant():
     r = within_conversation_spearman([1, 2, 3, 1, 1, 1], [1, 2, 3, 5, 6, 7], ["a"] * 3 + ["b"] * 3)
     assert r == {"mean": 1.0, "n_conversations": 1}
+
+
+def test_tutor_prior_correct_per_pair():
+    train = [pair("t1", "", "", tc="GPT4", tr="Phi3")]
+    test = [pair("a", "", "", tc="GPT4", tr="Phi3"), pair("b", "", "", tc="Phi3", tr="GPT4")]
+    assert tutor_prior_correct(train, test) == [1.0, 0.0]
+
+
+def test_tutor_prior_uses_only_the_same_quality():
+    train = [pair("t1", "", "", dim="Actionability", tc="GPT4", tr="Phi3")]
+    test = [pair("a", "", "", dim="composite", tc="GPT4", tr="Phi3")]
+    assert tutor_prior_correct(train, test) == [0.5]
+
+
+def test_cluster_bootstrap_resamples_whole_conversations():
+    # Conversation x has two correct pairs, y one wrong pair. A resample draws two whole conversations
+    # (xx, xy or yy), so its mean is 1, 2/3 or 0; resampling single pairs would give other values.
+    r = cluster_bootstrap([1, 1, 0], ["x", "x", "y"], n_boot=400)
+    assert r["n_clusters"] == 2 and r["n_pairs"] == 3
+    assert r["ci95"][0] == 0.0 and r["ci95"][1] == 1.0

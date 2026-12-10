@@ -1,0 +1,35 @@
+"""Download the two MRBench files this project uses into data/raw/.
+
+Source: https://github.com/kaushal0494/UnifyingAITutorEvaluation (Maurya et al., NAACL 2025; BEA 2025 shared task).
+The data are not copied into this repository because the source repository has no license file.
+The SHA-256 hashes are those of the files the reported results were computed from.
+
+Run: python data/download.py
+"""
+import hashlib
+import urllib.request
+from pathlib import Path
+
+RAW = Path(__file__).parent / "raw"
+BASE_URL = "https://raw.githubusercontent.com/kaushal0494/UnifyingAITutorEvaluation/main"
+FILES = {
+    "mrbench_v3_devset.json": ("BEA_Shared_Task_2025_Datasets/mrbench_v3_devset.json",
+                               "a395feab801de50d44b73e1e9b88f84824a1f1d92e15ae86842d90c2b6dbf33c"),
+    "MRBench_V2.json": ("MRBench/MRBench_V2.json",
+                        "a8792225075533d15c23e1c903d0c649f19708ee93f5c3d8267eaa6ab623aac1"),
+}
+
+
+def main():
+    RAW.mkdir(exist_ok=True)
+    for name, (remote, expected) in FILES.items():
+        path = RAW / name
+        if not path.exists():
+            urllib.request.urlretrieve(f"{BASE_URL}/{remote}", path)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        status = "matches" if digest == expected else "DIFFERS from"
+        print(f"{name}: {status} the file the reported results used")
+
+
+if __name__ == "__main__":
+    main()

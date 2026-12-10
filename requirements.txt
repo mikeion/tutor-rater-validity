@@ -1,0 +1,4 @@
+# Local checks (data prep, baselines, tests) use only the standard library plus pytest.
+pytest>=8
+# The GPU stages run in the Modal image defined in modal_app.py, which pins its own versions.
+modal>=1.0

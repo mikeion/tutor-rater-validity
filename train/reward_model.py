@@ -1,8 +1,10 @@
-"""Stage 2: reward models. Qwen3-1.7B with a scalar head + LoRA, Bradley-Terry loss on human-preferred pairs.
+"""Reward models: Qwen3-1.7B with a single-number output head, trained with LoRA on human-preferred pairs.
 
-One model per MRBench dimension plus a composite model (sum of the four ordinal labels, pairs with a
-gap of at least 2). The Bradley-Terry objective, -log sigmoid(r_chosen - r_rejected), is the paired-
-comparison model, so a reward is a latent score on a logit scale, identified up to a shift.
+One model per rated quality, plus a composite model (sum of the four ratings, pairs with a gap of at least 2).
+The loss, -log sigmoid(r_chosen - r_rejected), is the Bradley-Terry model for paired comparisons, so a reward
+is a latent score on the logit scale, identified only up to a shift.
+
+Runs on a GPU: modal run modal_app.py::rm
 """
 from common import BASE, DATA, RUNS, read_jsonl, render_full, save_json
 
@@ -20,6 +22,7 @@ def load_rm(adapter_dir, device="cuda"):
 
 
 def score_texts(model, tok, texts, batch_size=16, max_length=2048):
+    """Reward for each rendered (conversation, response) string."""
     import torch
     scores = []
     tok.padding_side = "right"
@@ -32,6 +35,7 @@ def score_texts(model, tok, texts, batch_size=16, max_length=2048):
 
 
 def run(dimension, smoke=False, epochs=None):
+    """Train the reward model for one quality and save its adapter and result.json under RUNS/rm/<dimension>."""
     epochs = epochs or (2 if dimension == "composite" else 1)
     import torch
     from datasets import Dataset
@@ -65,7 +69,8 @@ def run(dimension, smoke=False, epochs=None):
     metrics = trainer.evaluate()
     trainer.model.save_pretrained(str(out / "adapter"))
 
-    # Reward scale on validation responses, used to standardize GRPO rewards.
+    # Spread of rewards on validation responses. Rewards are identified only up to a shift, so this
+    # gives the scale for reading differences between two responses.
     texts = sorted({t for r in rows["val"] for t in (render_full(tok, r["prompt"], r["chosen"]),
                                                       render_full(tok, r["prompt"], r["rejected"]))})
     s = score_texts(trainer.model.eval(), tok, texts)

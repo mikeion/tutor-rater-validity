@@ -1,14 +1,18 @@
 """Shared paths, data loading and prompt rendering.
 
-Every stage renders text with the same two functions, so the policy, reward model and judge all see
-identical strings for the same (conversation, response).
+The reward model and the judge render text with the same functions, so both see identical strings for the
+same (conversation, response).
+
+DATA_DIR and RUNS_DIR default to data/processed and runs/ in this repository; modal_app.py sets them to the
+paths mounted in the cloud container.
 """
 import json
-import re
+import os
 from pathlib import Path
 
-DATA = Path("/data")  # data/processed, mounted into the Modal image
-RUNS = Path("/runs")  # Modal Volume "trm-runs"
+ROOT = Path(__file__).resolve().parent.parent
+DATA = Path(os.environ.get("DATA_DIR", ROOT / "data" / "processed"))
+RUNS = Path(os.environ.get("RUNS_DIR", ROOT / "runs"))
 BASE = "Qwen/Qwen3-1.7B"
 DIMS = ["Mistake_Identification", "Mistake_Location", "Providing_Guidance", "Actionability", "composite"]
 
@@ -23,25 +27,6 @@ def render_prompt(tok, messages):
 
 def render_full(tok, messages, response):
     return render_prompt(tok, messages) + response.strip() + "<|im_end|>\n"
-
-
-def reveals_answer(completion, answer, prompt_text):
-    """True if the final answer appears as a number in the tutor turn but not in the problem statement."""
-    pat = rf"(?<![\d.]){re.escape(answer)}(?![\d]|\.\d)"
-    question = prompt_text.split("The question is: ", 1)[-1].split("\n Student:", 1)[0]
-    return bool(re.search(pat, completion.replace(",", ""))) and not re.search(pat, question.replace(",", ""))
-
-
-def fix_merged_config(model_dir):
-    """Drop transformers_version from a locally saved config.json.
-
-    transformers 4.57.2 crashes loading a tokenizer from a local directory whose config records
-    transformers <= 4.57.2 (tokenization_utils_base.py reads `_config.model_type` on a dict).
-    """
-    cfg_path = Path(model_dir) / "config.json"
-    cfg = json.loads(cfg_path.read_text())
-    if cfg.pop("transformers_version", None) is not None:
-        cfg_path.write_text(json.dumps(cfg, indent=2))
 
 
 def save_json(path, obj):

@@ -1,34 +1,31 @@
-"""Validity checks the first pass (judge.validity) left out.
+"""Is each rater reading the response, or could a shortcut explain its agreement with people?
 
-Pure-Python pieces (run locally, tested in tests/test_validity_extra.py):
-    length_baseline      accuracy of "the longer response wins" on the test pairs, per dimension
-    tutor_prior_baseline accuracy of "the tutor with the higher training win rate wins" (source shortcut)
-    paired_difference    cluster bootstrap of per-pair (a correct - b correct), resampling conversations
-    accuracy_by_tutor    accuracy on pairs involving each source tutor, and Expert-vs-LLM pairs
-    spearman, within_conversation_spearman
+Plain-Python checks (run locally, tested in tests/test_validity_extra.py):
+    length_baseline      accuracy of "the longer response wins" on the test pairs, per quality
+    tutor_prior_correct  per pair: does "the tutor with the higher training win rate wins" pick the right one?
+    tutor_prior_baseline the same guess, summarized per quality
+    accuracy_by_tutor    accuracy on pairs involving each source tutor, and on human-vs-LLM pairs
 
 GPU stage (run(), wired as modal_app.py::validity_extra):
-    per-pair RM and judge correctness on every test pair (saved to eval/validity_pairs.jsonl), then
-    (1) accuracy by source tutor, (2) length baseline and RM-score vs length, (3) paired RM - judge
-    difference, (4) Spearman of the composite RM score with the human composite (0-8) per response,
-    (5) loss of the untuned Qwen3-1.7B on 50 sft_val examples (the 6,752 check, see sft_base_loss).
+    per-pair reward-model and judge correctness on every test pair (saved to eval/validity_pairs.jsonl), then
+    (1) accuracy by source tutor, (2) the two baselines, (3) the paired reward model minus judge difference,
+    (4) Spearman correlation of the composite reward with the human composite (0 to 8) and with length.
 
-Runs locally without a GPU:  python eval/validity_extra.py  (prints the length baseline)
+Run locally without a GPU:  python eval/validity_extra.py  (prints both baselines)
 """
-import random
 import sys
 from collections import defaultdict
 from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent / "train")]
-from judge import cluster_bootstrap  # noqa: E402
+from stats import cluster_bootstrap, paired_difference, spearman, within_conversation_spearman  # noqa: E402
 
 ORDINAL = {"Yes": 2, "To some extent": 1, "No": 0}
 HUMAN_TUTORS = {"Expert", "Novice"}
 
 
 def length_baseline(pairs):
-    """Per dimension: share of pairs where the chosen response has more words (ties count as half)."""
+    """Per quality: share of pairs where the chosen response has more words (ties count as half)."""
     by_dim = defaultdict(lambda: ([], []))
     for p in pairs:
         lc, lr = len(p["chosen"].split()), len(p["rejected"].split())
@@ -38,11 +35,11 @@ def length_baseline(pairs):
     return {d: cluster_bootstrap(v, c) for d, (v, c) in sorted(by_dim.items())}
 
 
-def tutor_prior_baseline(train_pairs, test_pairs):
-    """Per dimension: predict that the response from the tutor with the higher training win rate wins.
+def tutor_prior_correct(train_pairs, test_pairs):
+    """Per test pair: 1 if the tutor with the higher training win rate is the chosen one, 0 if not, 0.5 on ties.
 
-    A reward model could reach this accuracy by recognizing which LLM wrote a response, with no reading
-    of the rubric. Win rates come from the training pairs of the same dimension; ties count as half.
+    A rater could reach this accuracy by recognizing which LLM wrote a response, without reading it against
+    the rubric. Win rates come from the training pairs of the same quality; unseen tutors get 0.5.
     """
     wins = defaultdict(lambda: [0, 0])
     for p in train_pairs:
@@ -50,18 +47,21 @@ def tutor_prior_baseline(train_pairs, test_pairs):
         wins[(p["dimension"], p["tutor_chosen"])][1] += 1
         wins[(p["dimension"], p["tutor_rejected"])][1] += 1
     rate = lambda d, t: wins[(d, t)][0] / wins[(d, t)][1] if wins[(d, t)][1] else 0.5
-    by_dim = defaultdict(lambda: ([], []))
+    out = []
     for p in test_pairs:
         rc, rr = rate(p["dimension"], p["tutor_chosen"]), rate(p["dimension"], p["tutor_rejected"])
+        out.append(1.0 if rc > rr else 0.5 if rc == rr else 0.0)
+    return out
+
+
+def tutor_prior_baseline(train_pairs, test_pairs):
+    """Per quality: accuracy of the which-tutor guess, with a conversation-level bootstrap interval."""
+    by_dim = defaultdict(lambda: ([], []))
+    for p, v in zip(test_pairs, tutor_prior_correct(train_pairs, test_pairs)):
         vals, clusters = by_dim[p["dimension"]]
-        vals.append(1.0 if rc > rr else 0.5 if rc == rr else 0.0)
+        vals.append(v)
         clusters.append(p["conversation_id"])
     return {d: cluster_bootstrap(v, c) for d, (v, c) in sorted(by_dim.items())}
-
-
-def paired_difference(correct_a, correct_b, clusters, n_boot=2000, seed=0):
-    """Mean of (a - b) per pair with a 95% interval from resampling clusters (conversations)."""
-    return cluster_bootstrap([a - b for a, b in zip(correct_a, correct_b)], clusters, n_boot=n_boot, seed=seed)
 
 
 def accuracy_by_tutor(pairs, correct):
@@ -80,83 +80,13 @@ def accuracy_by_tutor(pairs, correct):
     return {g: cluster_bootstrap(v, cl) for g, (v, cl) in sorted(groups.items())}
 
 
-def _ranks(x):
-    order = sorted(range(len(x)), key=lambda i: x[i])
-    ranks = [0.0] * len(x)
-    i = 0
-    while i < len(order):
-        j = i
-        while j + 1 < len(order) and x[order[j + 1]] == x[order[i]]:
-            j += 1
-        for k in range(i, j + 1):
-            ranks[order[k]] = (i + j) / 2 + 1  # average rank for ties
-        i = j + 1
-    return ranks
-
-
-def spearman(x, y):
-    rx, ry = _ranks(x), _ranks(y)
-    n = len(x)
-    mx, my = sum(rx) / n, sum(ry) / n
-    cov = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
-    vx, vy = sum((a - mx) ** 2 for a in rx), sum((b - my) ** 2 for b in ry)
-    return cov / (vx * vy) ** 0.5 if vx > 0 and vy > 0 else float("nan")
-
-
-def within_conversation_spearman(x, y, clusters):
-    """Mean Spearman within conversations (skips conversations where either variable is constant)."""
-    by = defaultdict(lambda: ([], []))
-    for a, b, c in zip(x, y, clusters):
-        by[c][0].append(a)
-        by[c][1].append(b)
-    rhos = [r for xs, ys in by.values() if len(xs) > 2 for r in [spearman(xs, ys)] if r == r]
-    return {"mean": sum(rhos) / len(rhos) if rhos else float("nan"), "n_conversations": len(rhos)}
-
-
 def human_composite(labels):
     return sum(ORDINAL[labels[d]] for d in ["Mistake_Identification", "Mistake_Location",
                                             "Providing_Guidance", "Actionability"])
 
 
-def sft_base_loss(n=50, smoke=False):
-    """Loss of the untuned Qwen3-1.7B on sft_val with plain transformers, masked like SFT training.
-
-    Stage 1 recorded a pre-training eval loss of 6.752, against 1.5-1.8 for untuned Qwen3-4B in Part A.
-    Hypotheses: (a) Unsloth's train_on_responses_only masked a different span than intended (e.g. the
-    system prompt left unmasked, or the wrong response marker); (b) the empty <think></think> block that
-    enable_thinking=False inserts after "<|im_start|>assistant\\n" sits inside the scored span; (c) the
-    4-bit Unsloth base model evaluated with an untrained LoRA behaves differently from the bf16 model.
-    This computes the loss with (i) the same span as training (everything after the assistant marker,
-    so the think block is scored) and (ii) the think block masked, so (b) can be read off directly.
-    """
-    import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-    from common import BASE, DATA, read_jsonl, render_full
-
-    tok = AutoTokenizer.from_pretrained(BASE)
-    model = AutoModelForCausalLM.from_pretrained(BASE, torch_dtype=torch.bfloat16, device_map="cuda").eval()
-    rows = read_jsonl(DATA / "sft_val.jsonl")[:(4 if smoke else n)]
-    marker, think = "<|im_start|>assistant\n", "<think>\n\n</think>\n\n"
-    totals = {"think_scored": [0.0, 0], "think_masked": [0.0, 0]}
-    for r in rows:
-        text = render_full(tok, r["prompt"], r["completion"][0]["content"])
-        head = text[:text.rindex(marker) + len(marker)]
-        for name, prefix in [("think_scored", head), ("think_masked", head + think if think in text else head)]:
-            ids = tok(text, return_tensors="pt", add_special_tokens=False).input_ids.to("cuda")
-            n_prefix = len(tok(prefix, add_special_tokens=False).input_ids)
-            labels = ids.clone()
-            labels[:, :n_prefix] = -100
-            with torch.no_grad():
-                loss = model(input_ids=ids, labels=labels).loss.item()
-            n_tok = int((labels[:, 1:] != -100).sum())
-            totals[name][0] += loss * n_tok
-            totals[name][1] += n_tok
-    return {k: {"loss": s / t, "tokens": t} for k, (s, t) in totals.items()} | {"n_examples": len(rows),
-                                                                             "think_block_in_template": think in text}
-
-
 def run(smoke=False):
-    """GPU stage. Needs trm-runs/rm/<dimension>/adapter; loads the judge and each reward model once."""
+    """GPU stage. Needs RUNS/rm/<quality>/adapter; loads the judge and each reward model once."""
     import gc
     import json
     import torch
@@ -234,16 +164,14 @@ def run(smoke=False):
             "spearman_with_length_within_conversation": within_conversation_spearman(scores, words, clusters),
             "human_with_length_pooled": spearman(human, words)}
 
-    results["sft_base_loss"] = sft_base_loss(smoke=smoke)
     save_json(out / "validity_extra.json", results)
     return results
 
 
 if __name__ == "__main__":
     import json
-    from common import read_jsonl
-    local = Path(__file__).parent.parent / "data" / "processed"
-    test, train = read_jsonl(local / "pairs_test.jsonl"), read_jsonl(local / "pairs_train.jsonl")
+    from common import DATA, read_jsonl
+    test, train = read_jsonl(DATA / "pairs_test.jsonl"), read_jsonl(DATA / "pairs_train.jsonl")
     fmt = lambda r: {d: f"{v['mean']:.3f} [{v['ci95'][0]:.3f}, {v['ci95'][1]:.3f}] n={v['n_pairs']}" for d, v in r.items()}
     print(json.dumps({"length_baseline": fmt(length_baseline(test)),
                       "tutor_prior_baseline": fmt(tutor_prior_baseline(train, test))}, indent=1))

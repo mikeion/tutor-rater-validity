@@ -1,6 +1,6 @@
 data/raw/
-__pycache__/
-*.pyc
-.DS_Store
 data/processed/
-eval/reveal_check.csv
+runs/
+__pycache__/
+.pytest_cache/
+.env*

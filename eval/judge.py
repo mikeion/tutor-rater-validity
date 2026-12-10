@@ -3,16 +3,18 @@
 The judge compares two tutor responses and we read P("A") vs P("B") from the next-token logits, in both
 orders, so position bias cancels: p(first better) = (p_AB(A) + p_BA(B)) / 2.
 
-validity() scores every held-out test pair (by dimension) with the judge and with the matching reward
+validity() scores every held-out test pair (by quality) with the judge and with the matching reward
 model, and reports pairwise agreement with the human label, with 95% intervals from a bootstrap that
 resamples conversations (pairs within a conversation share responses, so they are not independent).
+
+Runs on a GPU: modal run modal_app.py::judge_validity
 """
-import random
 from collections import defaultdict
 
 from common import DATA, DIMS, RUNS, read_jsonl, render_full, save_json
+from stats import cluster_bootstrap
 
-JUDGE = "Qwen/Qwen3-8B"  # loaded with plain transformers: no Unsloth import anywhere in evaluation
+JUDGE = "Qwen/Qwen3-8B"
 CRITERIA = {
     "Mistake_Identification": "Does the tutor recognize that the student made a mistake?",
     "Mistake_Location": "Does the tutor point to where in the student's work the mistake is?",
@@ -58,22 +60,6 @@ def judge_pairs(model, tok, items, batch_size=8):
             logits = model(**enc).logits[:, -1, :].float()
         p_a += torch.softmax(logits[:, [id_a, id_b]], dim=-1)[:, 0].tolist()
     return [(p_a[2 * k] + (1 - p_a[2 * k + 1])) / 2 for k in range(len(items))]
-
-
-def cluster_bootstrap(values, clusters, n_boot=2000, seed=0):
-    """Mean and 95% percentile interval, resampling clusters with replacement."""
-    by = defaultdict(list)
-    for v, c in zip(values, clusters):
-        by[c].append(v)
-    keys = list(by)
-    rng = random.Random(seed)
-    stats = []
-    for _ in range(n_boot):
-        sample = [v for k in (rng.choice(keys) for _ in keys) for v in by[k]]
-        stats.append(sum(sample) / len(sample))
-    stats.sort()
-    return {"mean": sum(values) / len(values), "ci95": [stats[int(0.025 * n_boot)], stats[int(0.975 * n_boot)]],
-            "n_pairs": len(values), "n_clusters": len(keys)}
 
 
 def validity(smoke=False):
