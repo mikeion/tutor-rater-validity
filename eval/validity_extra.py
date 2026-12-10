@@ -18,9 +18,9 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent / "train")]
+from common import ORDINAL, QUALITIES  # noqa: E402
 from stats import cluster_bootstrap, paired_difference, spearman, within_conversation_spearman  # noqa: E402
 
-ORDINAL = {"Yes": 2, "To some extent": 1, "No": 0}
 HUMAN_TUTORS = {"Expert", "Novice"}
 
 
@@ -81,8 +81,7 @@ def accuracy_by_tutor(pairs, correct):
 
 
 def human_composite(labels):
-    return sum(ORDINAL[labels[d]] for d in ["Mistake_Identification", "Mistake_Location",
-                                            "Providing_Guidance", "Actionability"])
+    return sum(ORDINAL[labels[d]] for d in QUALITIES)
 
 
 def run(smoke=False):

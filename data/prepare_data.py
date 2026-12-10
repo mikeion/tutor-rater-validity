@@ -20,13 +20,15 @@ Run: python data/prepare_data.py
 import hashlib
 import itertools
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "train"))
+from common import ORDINAL, QUALITIES  # noqa: E402
+
 RAW = Path(__file__).parent / "raw"
 OUT = Path(__file__).parent / "processed"
-DIMS = ["Mistake_Identification", "Mistake_Location", "Providing_Guidance", "Actionability"]
-ORDINAL = {"Yes": 2, "To some extent": 1, "No": 0}
 SYSTEM = ("You are a math tutor. The student has shared work that may contain a mistake. "
           "Write your next message to the student: find the mistake and guide them toward fixing it "
           "without giving away the answer.")
@@ -48,7 +50,7 @@ def load_mrbench():
     for c in json.load(open(RAW / "MRBench_V2.json")):
         if c["conversation_id"] not in convs:
             convs[c["conversation_id"]] = {"history": c["conversation_history"], "responses": {
-                t: {"text": r["response"], "labels": {d: r["annotation"][d] for d in DIMS}}
+                t: {"text": r["response"], "labels": {d: r["annotation"][d] for d in QUALITIES}}
                 for t, r in c["anno_llm_responses"].items()}}
     return convs
 
@@ -61,11 +63,11 @@ def build_pairs(convs):
     """Every pair of distinct responses to the same conversation that people rated differently, per quality."""
     rows = []
     for cid, c in convs.items():
-        resp = [(t, r) for t, r in c["responses"].items() if all(r["labels"].get(d) in ORDINAL for d in DIMS)]
+        resp = [(t, r) for t, r in c["responses"].items() if all(r["labels"].get(d) in ORDINAL for d in QUALITIES)]
         for (ta, a), (tb, b) in itertools.combinations(resp, 2):
             if a["text"].strip() == b["text"].strip():
                 continue
-            scores = {d: (ORDINAL[a["labels"][d]], ORDINAL[b["labels"][d]]) for d in DIMS}
+            scores = {d: (ORDINAL[a["labels"][d]], ORDINAL[b["labels"][d]]) for d in QUALITIES}
             scores["composite"] = (sum(s[0] for s in scores.values()), sum(s[1] for s in scores.values()))
             for dim, (sa, sb) in scores.items():
                 gap = abs(sa - sb)

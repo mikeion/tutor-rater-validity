@@ -7,6 +7,7 @@ The SHA-256 hashes are those of the files the reported results were computed fro
 Run: python data/download.py
 """
 import hashlib
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -22,13 +23,17 @@ FILES = {
 
 def main():
     RAW.mkdir(exist_ok=True)
+    differs = []
     for name, (remote, expected) in FILES.items():
         path = RAW / name
         if not path.exists():
             urllib.request.urlretrieve(f"{BASE_URL}/{remote}", path)
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        status = "matches" if digest == expected else "DIFFERS from"
-        print(f"{name}: {status} the file the reported results used")
+        print(f"{name}: {'matches' if digest == expected else 'DIFFERS from'} the file the reported results used")
+        if digest != expected:
+            differs.append(name)
+    if differs:
+        sys.exit(f"Stopping: {', '.join(differs)} changed upstream, so the pairs would not match the reported results.")
 
 
 if __name__ == "__main__":

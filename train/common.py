@@ -1,4 +1,4 @@
-"""Shared paths, data loading and prompt rendering.
+"""Shared constants, paths, data loading and prompt rendering.
 
 The reward model and the judge render text with the same functions, so both see identical strings for the
 same (conversation, response).
@@ -14,7 +14,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("DATA_DIR", ROOT / "data" / "processed"))
 RUNS = Path(os.environ.get("RUNS_DIR", ROOT / "runs"))
 BASE = "Qwen/Qwen3-1.7B"
-DIMS = ["Mistake_Identification", "Mistake_Location", "Providing_Guidance", "Actionability", "composite"]
+QUALITIES = ["Mistake_Identification", "Mistake_Location", "Providing_Guidance", "Actionability"]
+DIMS = QUALITIES + ["composite"]  # composite = sum of the four ratings, 0 to 8
+ORDINAL = {"Yes": 2, "To some extent": 1, "No": 0}
 
 
 def read_jsonl(path):
