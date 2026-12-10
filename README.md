@@ -99,7 +99,7 @@ The second and fourth rows are small. Read together, the rows say that most of t
 
 ## Settings, and when they were fixed
 
-The reward model is Qwen3-1.7B with LoRA rank 16 (alpha 32, dropout 0.05) on the attention projections, learning rate 5e-5 with a cosine schedule, 16 pairs per step, at most 2,048 tokens, seed 42, and a small penalty (0.01) that keeps rewards near zero, since the Bradley-Terry loss fixes only differences between rewards. It trains for 1 epoch on each quality and 2 on the composite. The judge is Qwen3-8B loaded in 4-bit, with thinking turned off and one sentence describing each quality (`eval/judge.py`).
+The reward model is Qwen3-1.7B with LoRA rank 16 (alpha 32, dropout 0.05) on the attention projections, learning rate 5e-5 with a cosine schedule, 16 pairs per step, at most 2,048 tokens, seed 42, and a small penalty (0.01) that keeps rewards near zero, since the Bradley-Terry loss fixes only differences between rewards. It trains for 1 epoch on each quality and 2 on the composite. The 2 epochs for the composite were set in the first training commit (2026-09-27), before any model was trained. No reason was recorded, and the setting has not changed since. The judge is Qwen3-8B loaded in 4-bit, with thinking turned off and one sentence describing each quality (`eval/judge.py`).
 
 These settings and the judge's prompt are unchanged since the first training commit (2026-09-27), made before any model was trained or scored. The validation conversations were used only to report validation accuracy and the spread of rewards (`results/rm/*/result.json`); no setting or checkpoint was chosen with them, and the last checkpoint is the one scored. No setting was changed after any test result was seen.
 
@@ -171,7 +171,7 @@ This project belongs to a larger question I work on: when can a model stand in f
 
 `docs/research_log.md` and the commit history show how the analysis developed, including two later checks that narrowed earlier conclusions.
 
-[Confirm or edit.] I designed this project and made its analysis choices: splitting by conversation so no test conversation is seen in training, resampling whole conversations for every interval because pairs from one conversation share messages, asking the judge in both orders, and comparing each rater with guesses that never read the message. I read and checked every result. The which-tutor comparison (2026-12-09) and the length split (2026-12-10) each narrowed a conclusion I had recorded earlier, and the research log keeps both versions. I used Claude Code, an AI coding assistant, to write most of the code to my specifications and to run the jobs. The data are from Maurya et al. (2025), and the models are the open-weight Qwen3-1.7B and Qwen3-8B.
+I designed this project and made its analysis choices: splitting by conversation so no test conversation is seen in training, resampling whole conversations for every interval because pairs from one conversation share messages, asking the judge in both orders, and comparing each rater with guesses that never read the message. I read and checked every result. The which-tutor comparison (2026-12-09) and the length split (2026-12-10) each narrowed a conclusion I had recorded earlier, and the research log keeps both versions. I used Claude Code, an AI coding assistant, to write most of the code to my specifications and to run the jobs. The data are from Maurya et al. (2025), and the models are the open-weight Qwen3-1.7B and Qwen3-8B.
 
 ## References
 
