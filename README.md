@@ -1,6 +1,6 @@
 # Do automated raters of tutoring agree with people, and for the right reasons?
 
-Studies that use AI ratings in place of human coding need two answers: does the AI rater agree with trained human raters, and does it agree because it read the message or because of a shortcut? This project asks both questions of two automated raters of math tutoring messages. One is a small model trained on human ratings (a reward model). The other is a larger model asked to judge with no training (an LLM judge).
+Studies that use automated ratings in place of human coding need two answers: does the automated rater agree with trained human raters, and does it agree because it read the message or because of a shortcut? This project asks both questions of two automated raters of math tutoring messages. One is a small model trained on human ratings (a reward model). The other is a larger model asked to judge with no training (an LLM judge).
 
 ## Research questions and short answers
 
@@ -16,7 +16,7 @@ Studies that use AI ratings in place of human coding need two answers: does the 
 
 The data are [MRBench](https://github.com/kaushal0494/UnifyingAITutorEvaluation) (Maurya et al., NAACL 2025) and the BEA 2025 shared task dev set built from it. There are 313 math conversations, each stopping where a student has made a mistake. Each conversation has 8 or 9 candidate next messages from tutors: 7 LLMs, an expert human tutor and, in some conversations, a novice human tutor. People rated every message on four qualities, each as Yes / To some extent / No:
 
-| Quality | Question the raters answered |
+| Quality | Question the human raters answered |
 |---|---|
 | Mistake identification | Does the tutor recognize that the student made a mistake? |
 | Mistake location | Does the tutor point to where the mistake is? |
@@ -25,7 +25,7 @@ The data are [MRBench](https://github.com/kaushal0494/UnifyingAITutorEvaluation)
 
 The composite score is the sum of the four ratings (0 to 8).
 
-The shared-task organizers rated the 300 shared-task conversations, following the MRBench guidelines (Kochmar et al., 2025, §4). MRBench's own ratings came from four trained annotators, each with at least a graduate degree in computer science; teaching experience was not required (Maurya et al., 2025, §4.2). Where two raters rated the same messages independently, MRBench reports an average Cohen's kappa of 0.71 (40 conversations; §5.2) and the shared task an average Fleiss' kappa of 0.65 (200 conversations; §4). The released files carry one rating per message.
+The shared-task organizers rated the 300 shared-task conversations, following the MRBench guidelines (Kochmar et al., 2025, §4). MRBench's own ratings came from four trained annotators, each with at least a graduate degree in computer science; teaching experience was not required (Maurya et al., 2025, §4.2). Where two annotators rated the same messages independently, MRBench reports an average Cohen's kappa of 0.71 (40 conversations; §5.2) and the shared task an average Fleiss' kappa of 0.65 (200 conversations; §4). The released files carry one rating per message.
 
 The repository downloads the data from the source instead of copying it (the source has no license file), and `data/download.py` stops if the files differ from the ones these results used.
 
@@ -98,7 +98,7 @@ These settings and the judge's prompt are unchanged since the first training com
 ## What these results cannot show
 
 - **How often two people would agree on these pairs.** The published kappas measure agreement on single messages. Agreement on which of two messages is better could be higher or lower, so the kappas do not give a ceiling for the numbers above.
-- **What teachers would say.** The raters were the MRBench annotators and the shared-task organizers, and teaching experience was not required, so "agreement with people" means agreement with these raters.
+- **What teachers would say.** The human raters were the MRBench annotators and the shared-task organizers, and teaching experience was not required, so "agreement with people" means agreement with these annotators.
 - **How the raters do on tutors they have not seen.** Test conversations are new, but all 9 tutors appear in both training and test pairs.
 - **How LLM judges do in general.** The judge is one small model, compressed to 4 bits, with a one-sentence description of each quality. The annotators rated each message on its own, while the judge compares two.
 - **Training noise.** Each reward model was trained once, so the intervals reflect only which conversations were sampled.
