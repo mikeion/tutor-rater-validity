@@ -1,16 +1,24 @@
 # Do automated raters of tutoring agree with people, and for the right reasons?
 
-Studies that use automated ratings in place of human coding need two answers: does the automated rater agree with trained human raters, and does it agree because it read the message or because of a shortcut? This project asks both questions of two automated raters of math tutoring messages. One is a small model trained on human ratings (a reward model). The other is a larger model asked to judge with no training (an LLM judge).
+Studies that use automated ratings in place of human coding need two answers: does the automated rater agree with trained human raters, and does it agree because it read the message or because of a shortcut? This project asks both questions of two automated raters of math tutoring messages: a small model trained on human ratings (a reward model) and a larger model asked to judge with no training (an LLM judge).
+
+Each test item is a pair of possible tutor replies to the same student mistake, which people rated differently. A rater agrees with people when it prefers the reply they rated higher, so chance is 50%. No test conversation was used in training.
 
 ## Research questions and short answers
 
-**RQ1. How often does each rater agree with people on conversations it has not seen?** On the composite score, the reward model agrees with people on 0.819 [0.777, 0.861] of 1,039 held-out test pairs, and the judge on 0.679 [0.627, 0.730]. How good 0.819 is can't be judged yet: the released data have one rating per message, so agreement between two people can't be computed the same way.
+**RQ1. How often does each rater agree with people on conversations it has not seen?** The trained reward model agrees with people more often than the prompted judge: on 82% [78%, 86%] of 1,039 composite-score pairs, against 68% [63%, 73%]. There is no human–human figure to compare with, because the released data have one rating per message.
 
-**RQ2. Could a shortcut that never reads the message explain that agreement?** Partly. On the composite, guessing that the usually-better tutor wrote the better message is right 0.763 of the time. The reward model beats that guess on the composite, actionability and mistake identification, but not on providing guidance or mistake location. On mistake location, when the guess is wrong, the reward model is at chance. The reward model prefers the longer message exactly as often as people do; the judge prefers it more often.
+**RQ2. Could a shortcut that never reads the message explain that agreement?** If a rater reads the message, it should beat two guesses that never do ("the longer reply wins" and "the reply from the tutor who usually wins wins"). It should also stay above chance on pairs where the usually-better tutor wrote the worse reply. The reward model passes both tests on the composite, actionability and mistake identification. On providing guidance and mistake location it does no better than the which-tutor guess, which alone gets 76% of composite pairs right. On mistake location it is at chance where that guess is wrong. On length, the reward model prefers the longer reply as often as people do (62%); the judge prefers it more often (71%).
 
-**RQ3. Where do the raters disagree with people?** The judge mostly disagrees when people preferred a human tutor's message that was shorter than the LLM's: there it agrees with people 0.296 of the time. It is also at chance on the closest calls. The reward model's weakest spot is mistake location.
+**RQ3. Where do the raters disagree with people?** The judge disagrees with people mostly when they preferred a human tutor's reply that was shorter than the LLM's: there it agrees with them 30% of the time, against 87% for the reward model. It is also at chance on the closest calls. The reward model's weakest quality is mistake location.
 
 ![Agreement with people for each quality, and for pairs of a human tutor's and an LLM's message](results/figures/agreement.png)
+
+## What this means
+
+- **Agreement with people is not enough to trust an automated rater.** On two of the four qualities, knowing only who wrote a reply did as well as the trained model. Before automated ratings are used as data, the rater should be compared with guesses that never read the text, and tested on tutors, teachers or coaches it has not seen.
+- **A prompted LLM judge can reward length.** Used as an outcome measure, this judge would favor longer, LLM-style replies and mark down short, targeted replies that people rated higher, like the expert tutor's in the examples below.
+- **Training on human ratings helped, within limits.** A 1.7-billion-parameter model trained on about 4,000 rated pairs agreed with people more often than an untrained 8-billion-parameter model and matched people's length preference. Only on some qualities did it show it was reading the reply rather than recognizing the writer.
 
 ## Data
 
