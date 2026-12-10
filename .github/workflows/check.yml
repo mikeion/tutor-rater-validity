@@ -1,0 +1,16 @@
+# Download MRBench, run the tests (including the data tests), and check that every saved result in results/eval
+# can be rebuilt byte-for-byte from the saved per-pair results.
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "pytest>=8"
+      - run: make data
+      - run: make check
+      - run: make results && git diff --exit-code results/
