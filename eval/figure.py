@@ -3,18 +3,16 @@
 agreement.png  how often each rater and each guess picks the message people rated higher (composite test pairs)
 length.png     pairs of a human tutor's message and a longer LLM message: how often each rater sides with people
 
-Run: python eval/figure.py
+Run from the repository root: python -m eval.figure
 """
 import json
-from pathlib import Path
 
-import matplotlib
+from matplotlib.figure import Figure
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+from train.common import ROOT
 
-ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "results" / "figures"
+# Text, secondary text, grid lines and background, then one color per rater; the guesses are gray.
 INK, INK_2, GRID, SURFACE = "#191919", "#666666", "#e7e7e7", "#ffffff"
 REWARD, JUDGE, GUESS = "#257de0", "#f47230", "#c4c4c4"
 
@@ -28,6 +26,7 @@ def bar(ax, y, b, color, label, height=0.6):
 
 
 def frame(ax, title, subtitle):
+    """Axes from 0% to 100% with a line at 50% (a coin flip), a title and a one-line subtitle."""
     ax.set_xlim(0, 1.32)
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
     ax.set_xticklabels(["0%", "25%", "50%\ncoin flip", "75%", "100%"])
@@ -44,12 +43,14 @@ def frame(ax, title, subtitle):
 
 
 def agreement(report):
+    """Composite agreement of the two raters and the two guesses, sorted from highest to lowest."""
     a = report["composite"]["agreement"]
     rows = sorted([(a["reward_model"], REWARD, "Reward model (trained on the ratings)"),
                    (a["which_tutor"], GUESS, "Guess: pick the usually-preferred tutor"),
                    (a["judge"], JUDGE, "LLM judge (prompted, no training)"),
                    (a["longer_message"], GUESS, "Guess: pick the longer message")], key=lambda r: r[0]["mean"])
-    fig, ax = plt.subplots(figsize=(8, 3.2))
+    fig = Figure(figsize=(8, 3.2))
+    ax = fig.subplots()
     for y, (b, color, label) in enumerate(rows):
         bar(ax, y, b, color, label)
     frame(ax, "How often each one picks the message people rated higher",
@@ -60,10 +61,12 @@ def agreement(report):
 
 
 def length(report):
+    """On pairs of a human tutor's message and a longer LLM message, how often each rater sides with people."""
     groups = report["composite"]["human_vs_llm_length"]
     human = groups["people preferred human, human message shorter"]
     llm = groups["people preferred LLM, human message shorter"]
-    fig, ax = plt.subplots(figsize=(8, 3.4))
+    fig = Figure(figsize=(8, 3.4))
+    ax = fig.subplots()
     ys = {"human": (3.2, 2.5), "llm": (1.0, 0.3)}
     for key, g in [("human", human), ("llm", llm)]:
         bar(ax, ys[key][0], g["reward_model"], REWARD, "Reward model")
@@ -80,6 +83,7 @@ def length(report):
 
 
 def main():
+    """Draw both figures from results/eval/report.json."""
     report = json.loads((ROOT / "results" / "eval" / "report.json").read_text())
     OUT.mkdir(parents=True, exist_ok=True)
     agreement(report)

@@ -1,9 +1,6 @@
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "eval"))
-from stats import benjamini_hochberg, cluster_bootstrap, paired_difference, spearman, within_conversation_spearman  # noqa: E402
-from validity_extra import accuracy_by_tutor, length_baseline, tutor_prior_baseline, tutor_prior_correct  # noqa: E402
+"""Tests for eval/stats.py and eval/guesses.py, each on made-up data with the answer worked out by hand."""
+from eval.guesses import accuracy_by_tutor, length_baseline, tutor_prior_baseline, tutor_prior_correct
+from eval.stats import benjamini_hochberg, cluster_bootstrap, paired_difference, spearman, within_conversation_spearman
 
 
 def pair(cid, chosen, rejected, dim="composite", tc="GPT4", tr="Phi3"):

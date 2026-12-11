@@ -1,98 +1,36 @@
-"""Is each rater reading the response, or could a shortcut explain its agreement with people?
+"""Score every test pair with the judge and every reward model, and save the per-pair results.
 
-Plain-Python checks (used by eval/report.py, tested in tests/test_validity_extra.py):
-    length_baseline      accuracy of "the longer response wins" on the test pairs, per quality
-    tutor_prior_correct  per pair: does "the tutor with the higher training win rate wins" pick the right one?
-    tutor_prior_baseline the same guess, summarized per quality
-    accuracy_by_tutor    accuracy on pairs involving each source tutor, and on human-vs-LLM pairs
+The main output, runs/eval/validity_pairs.jsonl (saved as results/eval/validity_pairs.jsonl), has one line per
+test pair: whether each rater picked the message people preferred, and the judge's probability. eval/report.py
+computes every statistic in the README from it, on a laptop. This stage also saved validity_extra.json (the
+guesses, agreement by tutor, and Spearman correlations of the composite reward), and tests/test_report.py checks
+that report.py reproduces those numbers exactly.
 
-GPU stage (run(), wired as modal_app.py::validity_extra):
-    per-pair reward-model and judge correctness on every test pair (saved to eval/validity_pairs.jsonl), then
-    (1) accuracy by source tutor, (2) the two baselines, (3) the paired reward model minus judge difference,
-    (4) Spearman correlation of the composite reward with the human composite (0 to 8) and with length.
-
-The statistics that need only the per-pair results are recomputed locally by eval/report.py (`make results`).
+This file needs a GPU and the packages installed in the Modal image: modal run modal_app.py::validity_extra
 """
-import sys
-from collections import defaultdict
-from pathlib import Path
+import gc
+import json
 
-sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent / "train")]
-from common import ORDINAL, QUALITIES  # noqa: E402
-from stats import cluster_bootstrap, paired_difference, spearman, within_conversation_spearman  # noqa: E402
+import torch
 
-HUMAN_TUTORS = {"Expert", "Novice"}
-
-
-def length_baseline(pairs):
-    """Per quality: share of pairs where the chosen response has more words (ties count as half)."""
-    by_dim = defaultdict(lambda: ([], []))
-    for p in pairs:
-        lc, lr = len(p["chosen"].split()), len(p["rejected"].split())
-        vals, clusters = by_dim[p["dimension"]]
-        vals.append(1.0 if lc > lr else 0.5 if lc == lr else 0.0)
-        clusters.append(p["conversation_id"])
-    return {d: cluster_bootstrap(v, c) for d, (v, c) in sorted(by_dim.items())}
-
-
-def tutor_prior_correct(train_pairs, test_pairs):
-    """Per test pair: 1 if the tutor with the higher training win rate is the chosen one, 0 if not, 0.5 on ties.
-
-    A rater could reach this accuracy by recognizing which LLM wrote a response, without reading it against
-    the rubric. Win rates come from the training pairs of the same quality; unseen tutors get 0.5.
-    """
-    wins = defaultdict(lambda: [0, 0])
-    for p in train_pairs:
-        wins[(p["dimension"], p["tutor_chosen"])][0] += 1
-        wins[(p["dimension"], p["tutor_chosen"])][1] += 1
-        wins[(p["dimension"], p["tutor_rejected"])][1] += 1
-    rate = lambda d, t: wins[(d, t)][0] / wins[(d, t)][1] if wins[(d, t)][1] else 0.5
-    out = []
-    for p in test_pairs:
-        rc, rr = rate(p["dimension"], p["tutor_chosen"]), rate(p["dimension"], p["tutor_rejected"])
-        out.append(1.0 if rc > rr else 0.5 if rc == rr else 0.0)
-    return out
-
-
-def tutor_prior_baseline(train_pairs, test_pairs):
-    """Per quality: accuracy of the which-tutor guess, with a conversation-level bootstrap interval."""
-    by_dim = defaultdict(lambda: ([], []))
-    for p, v in zip(test_pairs, tutor_prior_correct(train_pairs, test_pairs)):
-        vals, clusters = by_dim[p["dimension"]]
-        vals.append(v)
-        clusters.append(p["conversation_id"])
-    return {d: cluster_bootstrap(v, c) for d, (v, c) in sorted(by_dim.items())}
-
-
-def accuracy_by_tutor(pairs, correct):
-    """Accuracy on pairs that involve each tutor (as chosen or rejected), and on Expert/Novice-vs-LLM pairs."""
-    groups = defaultdict(lambda: ([], []))
-    for p, c in zip(pairs, correct):
-        for t in {p["tutor_chosen"], p["tutor_rejected"]}:
-            groups[f"involves:{t}"][0].append(c)
-            groups[f"involves:{t}"][1].append(p["conversation_id"])
-        human = [t in HUMAN_TUTORS for t in (p["tutor_chosen"], p["tutor_rejected"])]
-        kind = "human_vs_llm" if sum(human) == 1 else "human_vs_human" if all(human) else "llm_vs_llm"
-        if kind == "human_vs_llm":
-            kind += ":human_chosen" if p["tutor_chosen"] in HUMAN_TUTORS else ":llm_chosen"
-        groups[kind][0].append(c)
-        groups[kind][1].append(p["conversation_id"])
-    return {g: cluster_bootstrap(v, cl) for g, (v, cl) in sorted(groups.items())}
+from eval.guesses import accuracy_by_tutor, length_baseline, tutor_prior_baseline
+from eval.judge import judge_pairs, load_judge
+from eval.judge_prompt import CRITERIA
+from eval.stats import paired_difference, spearman, within_conversation_spearman
+from train.common import DATA, DIMS, ORDINAL, QUALITIES, RUNS, read_jsonl, render_full, save_json
+from train.reward_model import load_rm, score_texts
 
 
 def human_composite(labels):
+    """People's composite score for one message: the sum of its four ratings, 0 to 8."""
     return sum(ORDINAL[labels[d]] for d in QUALITIES)
 
 
 def run(smoke=False):
-    """GPU stage. Needs RUNS/rm/<quality>/adapter; loads the judge and each reward model once."""
-    import gc
-    import json
-    import torch
-    from common import DATA, DIMS, RUNS, read_jsonl, render_full, save_json
-    from judge import CRITERIA, judge_pairs, load_judge
-    from reward_model import load_rm, score_texts
+    """Score every test pair, save the per-pair results, and save the summaries in validity_extra.json.
 
+    Needs the trained adapters in RUNS/rm/<quality>/adapter. smoke=True uses 6 pairs per quality and 24 messages.
+    """
     out = RUNS / ("eval_smoke" if smoke else "eval")
     pairs = read_jsonl(DATA / "pairs_test.jsonl")
     responses = read_jsonl(DATA / "rm_eval_responses.jsonl")
@@ -101,14 +39,18 @@ def run(smoke=False):
         responses = responses[:24]
     rm_root = RUNS / ("rm_smoke" if smoke else "rm")
 
+    # The judge on every pair, with the message people preferred shown first (judge_pairs also asks the swap).
     judge, jtok = load_judge()
     p_first = judge_pairs(judge, jtok, [{"conversation": p["prompt"][1]["content"], "first": p["chosen"],
                                          "second": p["rejected"], "criterion": CRITERIA[p["dimension"]]}
                                         for p in pairs])
+    # Free the judge's GPU memory before loading the reward models.
     del judge
     gc.collect()
     torch.cuda.empty_cache()
 
+    # Each quality's reward model on that quality's pairs. The composite model also scores every test message
+    # on its own, for the correlations with people's composite scores and with length.
     judge_correct = [float(x > 0.5) for x in p_first]
     rm_correct = [None] * len(pairs)
     response_scores = {}
@@ -128,6 +70,8 @@ def run(smoke=False):
         gc.collect()
         torch.cuda.empty_cache()
 
+    # One line per pair: its ids, both messages' human scores and each rater's answer. No message text, since
+    # the MRBench text is not ours to redistribute.
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "validity_pairs.jsonl", "w") as f:
         for p, j, r, pf in zip(pairs, judge_correct, rm_correct, p_first):

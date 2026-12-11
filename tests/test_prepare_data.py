@@ -4,15 +4,14 @@ The first group runs on a made-up conversation and needs no data. The second gro
 processed files and is skipped until `make data` has been run.
 """
 import json
-import sys
 from collections import defaultdict
 from pathlib import Path
 
 import pytest
 
+from data.prepare_data import build_pairs, split_of
+
 ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(ROOT / "data"))
-from prepare_data import build_pairs, split_of  # noqa: E402
 
 P = ROOT / "data" / "processed"
 

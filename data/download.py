@@ -4,7 +4,7 @@ Source: https://github.com/kaushal0494/UnifyingAITutorEvaluation (Maurya et al.,
 The data are not copied into this repository because the source repository has no license file.
 The SHA-256 hashes are those of the files the reported results were computed from.
 
-Run: python data/download.py
+Run from the repository root: python -m data.download
 """
 import hashlib
 import sys
@@ -13,6 +13,7 @@ from pathlib import Path
 
 RAW = Path(__file__).parent / "raw"
 BASE_URL = "https://raw.githubusercontent.com/kaushal0494/UnifyingAITutorEvaluation/main"
+# Local name: (path in the source repository, SHA-256 of the file the reported results used)
 FILES = {
     "mrbench_v3_devset.json": ("BEA_Shared_Task_2025_Datasets/mrbench_v3_devset.json",
                                "a395feab801de50d44b73e1e9b88f84824a1f1d92e15ae86842d90c2b6dbf33c"),
@@ -22,6 +23,7 @@ FILES = {
 
 
 def main():
+    """Download any file not already in data/raw/, then stop if a file's hash differs from the expected one."""
     RAW.mkdir(exist_ok=True)
     differs = []
     for name, (remote, expected) in FILES.items():

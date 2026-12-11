@@ -1,0 +1,4 @@
+# Lets `pytest` (as well as `python -m pytest`) import the data, train and eval packages from the repository root.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -19,30 +19,31 @@ Every interval is a 95% percentile interval from 2,000 resamples of whole conver
 tests/test_report.py checks that the agreements, gap accuracies, differences and by-tutor numbers equal the ones the
 GPU stages saved in results/eval/validity.json and validity_extra.json.
 
-Run: python eval/report.py  (writes results/eval/report.json and prints the tables; `make results` saves them)
+Run from the repository root: python -m eval.report  (writes results/eval/report.json and prints the tables;
+`make results` also saves the tables to results/eval/report.txt)
 """
-import json
-import sys
 from collections import defaultdict
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "eval"), str(ROOT / "train")]
-from common import DATA, QUALITIES, read_jsonl, save_json  # noqa: E402
-from stats import benjamini_hochberg, cluster_bootstrap, paired_difference  # noqa: E402
-from validity_extra import HUMAN_TUTORS, accuracy_by_tutor, tutor_prior_correct  # noqa: E402
+from eval.guesses import HUMAN_TUTORS, accuracy_by_tutor, tutor_prior_correct
+from eval.stats import benjamini_hochberg, cluster_bootstrap, paired_difference
+from train.common import DATA, QUALITIES, ROOT, read_jsonl, save_json
 
-ORDER = ["composite"] + QUALITIES
+ORDER = ["composite"] + QUALITIES  # the order of the rows in every table
 RATERS = ["reward_model", "judge"]
-PAIR_KEY = ("conversation_id", "dimension", "tutor_chosen", "tutor_rejected")
+PAIR_KEY = ("conversation_id", "dimension", "tutor_chosen", "tutor_rejected")  # identifies a pair in both files
 
 
 def words(text):
+    """Length of a message in words (split on whitespace)."""
     return len(text.split())
 
 
 def load(scored_path=ROOT / "results" / "eval" / "validity_pairs.jsonl"):
-    """Test pairs with each rater's per-pair correctness and the which-tutor guess attached."""
+    """The test pairs, each with what the reward model, the judge and the which-tutor guess did on it.
+
+    The per-pair results file has no message text, so it is matched line by line to the pairs this code builds
+    from the downloaded data. If the two do not describe the same pairs in the same order, stop.
+    """
     train, test = read_jsonl(DATA / "pairs_train.jsonl"), read_jsonl(DATA / "pairs_test.jsonl")
     scored = read_jsonl(scored_path)
     if [tuple(p[k] for k in PAIR_KEY) for p in test] != [tuple(s[k] for k in PAIR_KEY) for s in scored]:
@@ -53,6 +54,7 @@ def load(scored_path=ROOT / "results" / "eval" / "validity_pairs.jsonl"):
 
 
 def boot(rows, key):
+    """Mean of rows[key] with a 95% interval from resampling conversations."""
     return cluster_bootstrap([r[key] for r in rows], [r["conversation_id"] for r in rows])
 
 
@@ -90,6 +92,7 @@ def human_vs_llm_group(p):
 
 
 def by_group(rows, group_of, keys):
+    """Split rows by group_of(row), skipping rows it maps to None, and summarize each key within each group."""
     groups = defaultdict(list)
     for r in rows:
         g = group_of(r)
@@ -98,9 +101,14 @@ def by_group(rows, group_of, keys):
     return {g: {k: boot(rs, k) for k in keys} for g, rs in sorted(groups.items())}
 
 
+def rating_gap(r):
+    """How many points apart people rated the two messages of a pair."""
+    return str(r["score_chosen"] - r["score_rejected"])
+
+
 def quality_report(rows):
+    """Every statistic for one quality's test pairs (the list in this file's docstring)."""
     rows = [r | {"longer_message": longer_message_correct(r)} for r in rows]
-    gap = lambda r: str(r["score_chosen"] - r["score_rejected"])  # noqa: E731
     return {
         "n_pairs": len(rows),
         "n_conversations": len({r["conversation_id"] for r in rows}),
@@ -113,7 +121,7 @@ def quality_report(rows):
                 [r["conversation_id"] for r in rows]),
             "judge_minus_which_tutor": paired_difference(
                 [r["judge"] for r in rows], [r["which_tutor"] for r in rows], [r["conversation_id"] for r in rows])},
-        "by_gap": by_group(rows, gap, RATERS),
+        "by_gap": by_group(rows, rating_gap, RATERS),
         "guess_wrong": {k: boot([r for r in rows if r["which_tutor"] == 0.0], k) for k in RATERS},
         "guess_right": {k: boot([r for r in rows if r["which_tutor"] == 1.0], k) for k in RATERS},
         "picks_longer": {"people": picks_longer(rows, None)} | {k: picks_longer(rows, k) for k in RATERS},
@@ -123,6 +131,7 @@ def quality_report(rows):
 
 
 def build(rows):
+    """The report for every quality, with each comparison's p-values adjusted across the five qualities."""
     report = {d: quality_report([r for r in rows if r["dimension"] == d]) for d in ORDER}
     for name in ["reward_model_minus_judge", "reward_model_minus_which_tutor", "judge_minus_which_tutor"]:
         diffs = [report[d]["differences"][name] for d in ORDER]
@@ -132,6 +141,7 @@ def build(rows):
 
 
 def fmt(b):
+    """A mean and its interval as text, e.g. 0.819 [0.777, 0.861]."""
     return f"{b['mean']:.3f} [{b['ci95'][0]:.3f}, {b['ci95'][1]:.3f}]"
 
 
@@ -141,6 +151,7 @@ def fmt_p(p):
 
 
 def show(report):
+    """The report as readable tables, the text saved in results/eval/report.txt."""
     out = ["Agreement with people on the held-out test pairs: the share of pairs where the rater prefers the message",
            "people rated higher. 95% intervals from resampling conversations.", ""]
     head = f"{'quality':24}{'pairs':>6}{'conv':>5}  {'reward model':22}{'LLM judge':22}{'which-tutor guess':22}longer-message guess"
@@ -190,6 +201,7 @@ def show(report):
 
 
 def main():
+    """Build the report from the saved per-pair results, save it as JSON and print the tables."""
     report = build(load())
     save_json(ROOT / "results" / "eval" / "report.json", report)
     print(show(report))

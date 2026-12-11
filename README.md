@@ -141,7 +141,7 @@ Only differences between rewards mean anything. If two messages in the same conv
 
 On validation messages the composite rewards have a standard deviation of 1.64 (`results/rm/composite/result.json`), so for two messages one standard deviation apart the model gives an 84% chance that people prefer the higher one. Each quality has its own model and its own scale. These probabilities are the model's own: this project does not check whether they are calibrated, that is, whether pairs given 88% are preferred 88% of the time. Agreement uses only which reward is higher.
 
-### LLM judge (`eval/judge.py`)
+### LLM judge (`eval/judge_prompt.py`, `eval/judge.py`)
 
 Qwen3-8B, stored with 4-bit weights to fit on the GPU, gets the conversation, the two messages labeled A and B, and a one-sentence question about the quality (for mistake location: "Does the tutor point to where in the student's work the mistake is?"). It is asked to answer with one letter. Instead of letting it write an answer, the code reads the model's scores (logits) $`\ell_A`$ and $`\ell_B`$ for the next token being "A" or "B", and turns them into a probability:
 
@@ -155,9 +155,9 @@ LLM judges tend to favor an answer for its position (Zheng et al., 2023). So eve
 \hat p = \tfrac12 \big(p_1 + (1 - p_2)\big).
 ```
 
-Suppose the judge adds the same amount $`b`$ to whichever message comes first, so $`p_1 = s + b`$ and $`p_2 = (1 - s) + b`$. Then $`\hat p = s`$ and the position effect cancels (`tests/test_judge.py` checks this). The judge agrees with people on a pair when $`\hat p > 0.5`$. It has no trained weights; the prompt and the model fix its behavior.
+Suppose the judge adds the same amount $`b`$ to whichever message comes first, so $`p_1 = s + b`$ and $`p_2 = (1 - s) + b`$. Then $`\hat p = s`$ and the position effect cancels (`tests/test_judge_prompt.py` checks this). The judge agrees with people on a pair when $`\hat p > 0.5`$. It has no trained weights; the prompt and the model fix its behavior.
 
-### The two guesses (`eval/validity_extra.py`)
+### The two guesses (`eval/guesses.py`)
 
 Neither guess reads the message. The *longer-message guess* prefers the message with more words. The which-tutor guess uses one number per tutor and quality, the tutor's win rate in the training pairs:
 
@@ -244,14 +244,14 @@ The second and fourth rows are small. Read together, the rows say that most of t
 
 Both raters agree least with people on the closest calls. On composite pairs with a 2-point gap (311 pairs), the reward model agrees with people 0.768 [0.705, 0.831] of the time and the judge 0.469 [0.393, 0.548], which is chance. On mistake location at a 1-point gap ("Yes" against "To some extent", 264 pairs), the reward model agrees 0.633 [0.570, 0.702] of the time and the judge 0.723 [0.647, 0.792].
 
-`python eval/show_examples.py` lists the pairs behind the first row of the table above, and prints any one in full from the downloaded data. Two of them:
+`python -m eval.show_examples` lists the pairs behind the first row of the table above, and prints any one in full from the downloaded data. Two of them:
 
 - A student adding towel counts has just corrected a total to 12, with 4 towels per load (conversation `2721-5902970b-2112-4b4c-992d-82014d134668`). The expert tutor's seven-word message asks the student to divide 12 by 4; people rated it Yes on all four qualities. An LLM's 33-word message says to continue with the remaining steps without naming one; people rated it No on actionability. The judge gave the expert's message a 0.19 probability of being better.
 - A student who sold lego sets keeps swapping the number sold with the number kept (conversation `145-232cdfd3-a855-443f-acd3-fc189811e0b4`). The expert asks one question that exposes the contradiction in the student's money. GPT-4's 39-word message states a final answer, and the answer is wrong; people rated it No on mistake location, guidance and actionability. The judge gave the expert's message a 0.08 probability of being better.
 
 ## Settings, and when they were fixed
 
-The reward model is Qwen3-1.7B with LoRA rank 16 (alpha 32, dropout 0.05) on the attention projections, learning rate 5e-5 with a cosine schedule, 16 pairs per step, at most 2,048 tokens, seed 42, and the centering penalty $`\lambda = 0.01`$. It trains for 1 epoch on each quality and 2 on the composite. The 2 epochs for the composite were set in the first training commit (2026-09-27), before any model was trained. No reason was recorded, and the setting has not changed since. The judge is Qwen3-8B loaded in 4-bit, with thinking turned off and one sentence describing each quality (`eval/judge.py`).
+The reward model is Qwen3-1.7B with LoRA rank 16 (alpha 32, dropout 0.05) on the attention projections, learning rate 5e-5 with a cosine schedule, 16 pairs per step, at most 2,048 tokens, seed 42, and the centering penalty $`\lambda = 0.01`$. It trains for 1 epoch on each quality and 2 on the composite. The 2 epochs for the composite were set in the first training commit (2026-09-27), before any model was trained. No reason was recorded, and the setting has not changed since. The judge is Qwen3-8B loaded in 4-bit, with thinking turned off and one sentence describing each quality (`eval/judge_prompt.py`).
 
 These settings and the judge's prompt are unchanged since the first training commit (2026-09-27), made before any model was trained or scored. The validation conversations were used only to report validation accuracy and the spread of rewards (`results/rm/*/result.json`); no setting or checkpoint was chosen with them, and the last checkpoint is the one scored. No setting was changed after any test result was seen.
 
@@ -280,14 +280,14 @@ In rough order of cost:
 
 ## How to run
 
-You need Python 3.11. The local steps use only the standard library and pytest; the figures need matplotlib.
+You need Python 3.11. Run every command from the repository root. The local steps use only the standard library and pytest; the figures need matplotlib.
 
 ```
 make data        # download MRBench, check the files' hashes, build the pairs
 make check       # compile every module and run the tests
 make results     # every statistic from the saved per-pair results; writes results/eval/report.json and report.txt
 make figure      # results/figures/agreement.png and length.png
-python eval/show_examples.py   # list example pairs; pass a conversation id and two tutors to print one
+python -m eval.show_examples   # list example pairs; pass a conversation id and two tutors to print one
 ```
 
 Training and the judge need a GPU and ran on [Modal](https://modal.com): `modal run modal_app.py::rm`, then `::judge_validity` and `::validity_extra`. Each stage takes `--smoke`, which runs it on a few pairs first. Their outputs are saved in `results/`. The per-pair file `results/eval/validity_pairs.jsonl` keeps the pair ids and each rater's answer. It leaves out the human ratings, which belong to the MRBench authors.
@@ -300,19 +300,25 @@ After `make data`, the tests also check the real data: no conversation appears i
 
 ## Layout
 
+The files marked GPU import torch and run only on Modal. Everything else runs on a laptop.
+
 ```
-data/download.py, prepare_data.py   fetch MRBench, check its hashes, build pairs and splits
-train/common.py, reward_model.py    shared constants and prompt rendering; reward model training and scoring
-eval/judge.py                       LLM judge and the first agreement check (GPU)
-eval/validity_extra.py              shortcut guesses and accuracy by tutor; per-pair results (GPU)
-eval/stats.py                       cluster bootstrap, paired differences, Benjamini-Hochberg, Spearman
-eval/report.py                      every reported statistic, recomputed locally from the per-pair results
-eval/show_examples.py               print test pairs from the downloaded data
-eval/figure.py                      the two figures above
-modal_app.py                        GPU stages on Modal
-tests/                              see above
-results/                            saved outputs behind every number in this README
-docs/research_log.md                how the analysis developed, by date
+data/download.py          fetch MRBench and check its hashes
+data/prepare_data.py      build the pairs and the train / validation / test split
+train/common.py           shared constants, file locations and the text the models read
+train/reward_model.py     train and score the reward models (GPU)
+eval/judge_prompt.py      the judge's questions, its prompt and the order averaging
+eval/judge.py             run the judge and the reward models on the test pairs (GPU)
+eval/validity_extra.py    save each rater's answer on every test pair (GPU)
+eval/guesses.py           the two guesses that never read the message, and agreement by tutor
+eval/stats.py             cluster bootstrap, paired differences, Benjamini-Hochberg, Spearman
+eval/report.py            every reported statistic, from the saved per-pair results
+eval/show_examples.py     print test pairs from the downloaded data
+eval/figure.py            the two figures above
+modal_app.py              the GPU stages on Modal
+tests/                    see above
+results/                  saved outputs behind every number in this README
+docs/research_log.md      how the analysis developed, by date
 ```
 
 ## Contribution

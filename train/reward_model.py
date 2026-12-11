@@ -1,19 +1,23 @@
-"""Reward models: Qwen3-1.7B with a single-number output head, trained with LoRA on human-preferred pairs.
+"""Train and run the reward models: Qwen3-1.7B with a one-number output, fine-tuned on pairs people rated.
 
-One model per rated quality, plus a composite model (sum of the four ratings, pairs with a gap of at least 2).
-The loss, -log sigmoid(r_chosen - r_rejected), is the Bradley-Terry model for paired comparisons, so a reward
-is a latent score on the logit scale, identified only up to a shift.
+There is one model per rated quality and one for the composite score. Training maximizes the Bradley-Terry
+likelihood, P(people prefer the chosen message) = sigmoid(r_chosen - r_rejected), so a reward is a score on the
+log-odds scale and only the difference between two rewards means anything (README, Methods).
 
-Runs on a GPU: modal run modal_app.py::rm
+This file needs a GPU and the packages installed in the Modal image. It runs through modal_app.py:
+    modal run modal_app.py::rm
 """
-from common import BASE, DATA, RUNS, read_jsonl, render_full, save_json
+import torch
+from datasets import Dataset
+from peft import LoraConfig, PeftModel
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from trl import RewardConfig, RewardTrainer
+
+from train.common import BASE, DATA, RUNS, read_jsonl, render_full, save_json
 
 
 def load_rm(adapter_dir, device="cuda"):
-    import torch
-    from peft import PeftModel
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
-
+    """Load the base model with a trained LoRA adapter on top, ready to score text."""
     tok = AutoTokenizer.from_pretrained(BASE)
     model = AutoModelForSequenceClassification.from_pretrained(BASE, num_labels=1, torch_dtype=torch.bfloat16)
     model.config.pad_token_id = tok.pad_token_id
@@ -22,8 +26,7 @@ def load_rm(adapter_dir, device="cuda"):
 
 
 def score_texts(model, tok, texts, batch_size=16, max_length=2048):
-    """Reward for each rendered (conversation, response) string."""
-    import torch
+    """The reward for each text (a conversation followed by one tutor message), computed in batches."""
     scores = []
     tok.padding_side = "right"
     for i in range(0, len(texts), batch_size):
@@ -35,30 +38,36 @@ def score_texts(model, tok, texts, batch_size=16, max_length=2048):
 
 
 def run(dimension, smoke=False, epochs=None):
-    """Train the reward model for one quality and save its adapter and result.json under RUNS/rm/<dimension>."""
-    epochs = epochs or (2 if dimension == "composite" else 1)
-    import torch
-    from datasets import Dataset
-    from peft import LoraConfig
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    from trl import RewardConfig, RewardTrainer
+    """Train the reward model for one quality and save its adapter and result.json under RUNS/rm/<dimension>.
 
+    smoke=True trains for 4 steps on 32 pairs, to check the setup cheaply before a full run.
+    """
+    epochs = epochs or (2 if dimension == "composite" else 1)
     out = RUNS / ("rm_smoke" if smoke else "rm") / dimension
     tok = AutoTokenizer.from_pretrained(BASE)
     rows = {s: [r for r in read_jsonl(DATA / f"pairs_{s}.jsonl") if r["dimension"] == dimension]
             for s in ["train", "val"]}
     if smoke:
         rows = {s: v[:32] for s, v in rows.items()}
-    to_ds = lambda rs: Dataset.from_dict({
-        "chosen": [render_full(tok, r["prompt"], r["chosen"]) for r in rs],
-        "rejected": [render_full(tok, r["prompt"], r["rejected"]) for r in rs]})
 
+    def to_dataset(pairs):
+        # Each example holds the conversation twice: once ending in the message people preferred ("chosen") and
+        # once ending in the other ("rejected"). RewardTrainer scores both and applies the Bradley-Terry loss.
+        return Dataset.from_dict({
+            "chosen": [render_full(tok, r["prompt"], r["chosen"]) for r in pairs],
+            "rejected": [render_full(tok, r["prompt"], r["rejected"]) for r in pairs]})
+
+    # A one-number head on top of the language model. LoRA trains small low-rank updates to the attention
+    # weights and leaves the original weights fixed; the head itself is trained in full.
     model = AutoModelForSequenceClassification.from_pretrained(BASE, num_labels=1, torch_dtype=torch.bfloat16)
     model.config.pad_token_id = tok.pad_token_id
     trainer = RewardTrainer(
-        model=model, processing_class=tok, train_dataset=to_ds(rows["train"]), eval_dataset=to_ds(rows["val"]),
+        model=model, processing_class=tok, train_dataset=to_dataset(rows["train"]),
+        eval_dataset=to_dataset(rows["val"]),
         peft_config=LoraConfig(task_type="SEQ_CLS", r=16, lora_alpha=32, lora_dropout=0.05,
                                target_modules=["q_proj", "k_proj", "v_proj", "o_proj"]),
+        # center_rewards_coefficient adds 0.01 * (r_chosen + r_rejected)^2 to the loss. The Bradley-Terry loss
+        # fixes only differences between rewards, and this pulls their level toward 0.
         args=RewardConfig(output_dir=str(out / "checkpoints"), num_train_epochs=epochs, max_steps=4 if smoke else -1,
                           per_device_train_batch_size=8, gradient_accumulation_steps=2, per_device_eval_batch_size=16,
                           learning_rate=5e-5, warmup_ratio=0.05, lr_scheduler_type="cosine", logging_steps=10,
@@ -69,8 +78,8 @@ def run(dimension, smoke=False, epochs=None):
     metrics = trainer.evaluate()
     trainer.model.save_pretrained(str(out / "adapter"))
 
-    # Spread of rewards on validation responses. Rewards are identified only up to a shift, so this
-    # gives the scale for reading differences between two responses.
+    # The spread of rewards across validation messages. Rewards are identified only up to a shift, so this
+    # standard deviation is the scale for reading the difference between two rewards.
     texts = sorted({t for r in rows["val"] for t in (render_full(tok, r["prompt"], r["chosen"]),
                                                       render_full(tok, r["prompt"], r["rejected"]))})
     s = score_texts(trainer.model.eval(), tok, texts)

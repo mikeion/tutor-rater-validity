@@ -1,12 +1,7 @@
-"""The judge's order averaging (eval/judge.py). The model itself needs a GPU; this arithmetic does not."""
-import sys
-from pathlib import Path
-
+"""The judge's order averaging (eval/judge_prompt.py). The model itself needs a GPU; this arithmetic does not."""
 import pytest
 
-ROOT = Path(__file__).parent.parent
-sys.path[:0] = [str(ROOT / "eval"), str(ROOT / "train")]
-from judge import order_average  # noqa: E402
+from eval.judge_prompt import order_average
 
 
 def test_order_average_reads_the_swapped_prompt_as_one_minus_p_a():

@@ -4,15 +4,13 @@ The first group uses made-up pairs with answers worked out by hand. The second g
 that the local report reproduces, exactly, the numbers the GPU stages saved.
 """
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
+from eval.report import build, human_vs_llm_group, load, longer_message_correct, picks_longer, quality_report
+
 ROOT = Path(__file__).parent.parent
-sys.path[:0] = [str(ROOT / "eval"), str(ROOT / "train")]
-from report import (build, human_vs_llm_group, load, longer_message_correct, picks_longer,  # noqa: E402
-                    quality_report)
 
 
 def row(cid, chosen, rejected, tc="GPT4", tr="Phi3", rm=1.0, judge=1.0, guess=1.0, sc=2, sr=0, dim="composite"):
