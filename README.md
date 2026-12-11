@@ -4,6 +4,35 @@ This project checks two automated raters of math tutoring against human ratings 
 
 Each test item is a *pair*: two candidate next messages from different tutors, replying to the same student mistake, that people rated differently. People rated each message on four qualities (listed under Data), and most results use the *composite score*, the sum of the four ratings from 0 to 8. A rater *agrees with people* on a pair when it prefers the message they rated higher, so a coin flip agrees 50% of the time. No test conversation was used in training.
 
+## Reading the code
+
+The steps marked GPU ran on a rented GPU through `modal_app.py`, and their outputs are saved in `results/`. Everything else runs on a laptop in under a minute.
+
+| Step | Where to look | What it does |
+|---|---|---|
+| 1. Data | `data/prepare_data.py`: `build_pairs`, `split_of` | Turns the three-level ratings into pairs of messages from the same conversation, and assigns each conversation to train, validation or test by a hash of its id |
+| 2. Reward model (GPU) | `train/reward_model.py`: `run` | Fine-tunes Qwen3-1.7B with a one-number output and LoRA, using the Bradley-Terry loss |
+| 3. LLM judge (GPU) | `eval/judge.py`: `judge_pairs`; `eval/judge_prompt.py`: `order_average` | Reads the judge's probability of answering "A" from its scores for the next token, with the two messages in both orders |
+| 4. Per-pair results (GPU) | `eval/validity_extra.py`: `run` | Saves each rater's answer on every test pair |
+| 5. Guesses | `eval/guesses.py`: `tutor_prior_correct`, `length_baseline` | The two guesses that never read the message |
+| 6. Statistics | `eval/stats.py` | Cluster bootstrap over conversations, paired p-values, Benjamini-Hochberg, Spearman |
+| 7. Report | `eval/report.py`: `quality_report` | Every agreement statistic in this README, recomputed from the saved per-pair results |
+| 8. Tests | `tests/` | Answers worked out by hand, and an exact match with the numbers the GPU stages saved |
+
+## How to run
+
+You need Python 3.11. Run every command from the repository root. The local steps use only the standard library and pytest; the figures need matplotlib.
+
+```
+make data        # download MRBench, check the files' hashes, build the pairs
+make check       # compile every module and run the tests
+make results     # every statistic from the saved per-pair results; writes results/eval/report.json and report.txt
+make figure      # results/figures/agreement.png and length.png
+python -m eval.show_examples   # list example pairs; pass a conversation id and two tutors to print one
+```
+
+Training and the judge need a GPU and ran on [Modal](https://modal.com): `modal run modal_app.py::rm`, then `::judge_validity` and `::validity_extra`. Each stage takes `--smoke`, which runs it on a few pairs first. Their outputs are saved in `results/`. The per-pair file `results/eval/validity_pairs.jsonl` keeps the pair ids and each rater's answer. It leaves out the human ratings, which belong to the MRBench authors.
+
 ## Why this question matters
 
 Automated ratings of tutoring are used to compare AI tutors with each other and with human tutors, to give tutors and teachers feedback on their talk (Demszky et al., 2021, built such a measure for teacher uptake), and as the reward that trains AI tutors. In each use the rating stands in for a human judgment, so it needs the evidence a human-scored measure would need: that the scores reflect the quality being rated and not something else. Educational measurement calls that something else *construct-irrelevant variance* (AERA, APA & NCME, 2014). For automated scoring, Williamson, Xi and Breyer (2012) ask two questions: does the scoring model agree with people, and do its scores depend on features outside what is being measured?
@@ -55,19 +84,6 @@ A rater's agreement with people should be read against what a guess gets without
 A prompted LLM judge can favor AI tutors over human tutors because of length. This judge prefers longer messages more than people do, so it scored LLM messages above human tutors' messages even where people preferred the human's. Used as an outcome measure, it would make AI tutors look better than people rated them. Used as a reward, it would train AI tutors to write longer messages.
 
 Training on the human ratings removed the length bias in this data: the reward model prefers the longer message about as often as people do (62%). On two of the four qualities, though, it still did no better than the guess based on who wrote the message.
-
-## Where this fits in my research
-
-My research asks when LLM-based tools and synthetic data can support valid statistical inference, with education as the main application. I treat an LLM classifier as a measurement instrument: before its output is used as data, it has to be checked against expert judgment, the way a test is. That view comes from measurement work on teacher knowledge. I was the measurement lead on an NSF-funded project that used the MKT-G assessment of mathematical knowledge for teaching geometry, where I ran the growth and linking analyses (Bardelli et al., 2020).
-
-The other projects ask the same question of different tools and data:
-
-- MathMentorDB, a dataset of 200,332 math tutoring conversations reconstructed from a Discord server, so that tutoring can be studied at a scale hand coding cannot reach (Ion & Collins-Thompson, in revision).
-- Bayesian models of how tutoring conversations unfold over time (Ion et al., 2025; Light, Ion & Collins-Thompson, 2026).
-- Tests of whether LLM-generated tutoring conversations can stand in for real ones: how well a classifier can tell them apart, as a measure of fidelity (Ion & Collins-Thompson, 2026a), and validity criteria for replacing human data with synthetic data (Ion & Collins-Thompson, 2026b).
-- Generating synthetic expert conversations by training against a reward built from real ones (Asthana, Ion & Collins-Thompson, 2026).
-
-This project asks that question of automated raters. The answer matters for the rest of the program: studying tutoring quality across MathMentorDB would need an automated rater, and a generator trained against a reward model is pushed toward whatever that reward model favors, such as one tutor's style or longer messages.
 
 ## Data
 
@@ -278,20 +294,6 @@ In rough order of cost:
 8. Get a human-human figure for pairs. Ask the MRBench authors for the second ratings, or have two people rate a sample of test messages, and compute their pairwise agreement the same way.
 9. Apply the same checks to other automated measures of teaching talk: test on speakers the model has not seen, and compare the model with a guess that knows only who is speaking.
 
-## How to run
-
-You need Python 3.11. Run every command from the repository root. The local steps use only the standard library and pytest; the figures need matplotlib.
-
-```
-make data        # download MRBench, check the files' hashes, build the pairs
-make check       # compile every module and run the tests
-make results     # every statistic from the saved per-pair results; writes results/eval/report.json and report.txt
-make figure      # results/figures/agreement.png and length.png
-python -m eval.show_examples   # list example pairs; pass a conversation id and two tutors to print one
-```
-
-Training and the judge need a GPU and ran on [Modal](https://modal.com): `modal run modal_app.py::rm`, then `::judge_validity` and `::validity_extra`. Each stage takes `--smoke`, which runs it on a few pairs first. Their outputs are saved in `results/`. The per-pair file `results/eval/validity_pairs.jsonl` keeps the pair ids and each rater's answer. It leaves out the human ratings, which belong to the MRBench authors.
-
 ## Tests
 
 `make check` runs 31 tests. Each statistic has a test with an answer worked out by hand: the bootstrap's resampling of whole conversations, the bootstrap p-value, Benjamini-Hochberg, both guesses, accuracy by tutor, the length and gap splits, and Spearman with ties. The judge's order averaging is tested to cancel a pure position bias. `tests/test_prepare_data.py` builds pairs from a made-up conversation and checks that pairs point from the higher rating to the lower, that ties and identical texts are dropped, and that composite pairs need a 2-point gap.
@@ -320,6 +322,19 @@ tests/                    see above
 results/                  saved outputs behind every number in this README
 docs/research_log.md      how the analysis developed, by date
 ```
+
+## Where this fits in my research
+
+My research asks when LLM-based tools and synthetic data can support valid statistical inference, with education as the main application. I treat an LLM classifier as a measurement instrument: before its output is used as data, it has to be checked against expert judgment, the way a test is. That view comes from measurement work on teacher knowledge. I was the measurement lead on an NSF-funded project that used the MKT-G assessment of mathematical knowledge for teaching geometry, where I ran the growth and linking analyses (Bardelli et al., 2020).
+
+The other projects ask the same question of different tools and data:
+
+- MathMentorDB, a dataset of 200,332 math tutoring conversations reconstructed from a Discord server, so that tutoring can be studied at a scale hand coding cannot reach (Ion & Collins-Thompson, in revision).
+- Bayesian models of how tutoring conversations unfold over time (Ion et al., 2025; Light, Ion & Collins-Thompson, 2026).
+- Tests of whether LLM-generated tutoring conversations can stand in for real ones: how well a classifier can tell them apart, as a measure of fidelity (Ion & Collins-Thompson, 2026a), and validity criteria for replacing human data with synthetic data (Ion & Collins-Thompson, 2026b).
+- Generating synthetic expert conversations by training against a reward built from real ones (Asthana, Ion & Collins-Thompson, 2026).
+
+This project asks that question of automated raters. The answer matters for the rest of the program: studying tutoring quality across MathMentorDB would need an automated rater, and a generator trained against a reward model is pushed toward whatever that reward model favors, such as one tutor's style or longer messages.
 
 ## Contribution
 
