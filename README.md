@@ -55,9 +55,9 @@ Mostly because it prefers longer messages. It prefers the longer message in 71% 
 
 The gray bars never read the message. A rater that only recognized who wrote each message could score as high as the which-tutor guess. The reward model scores 6 points higher, and that part of its agreement cannot come from recognizing the writer.
 
-![Bar chart: on composite pairs of a human tutor's message and a longer LLM message, how often each rater sides with people. People preferred the human's message (108 pairs): reward model 87%, LLM judge 30%. People preferred the LLM's message (181 pairs): reward model 93%, LLM judge 99%.](results/figures/length.png)
+![Bar chart: on composite pairs of a human tutor's message and a longer LLM message, how often each rater sides with people. People preferred the human's message (108 pairs): reward model 87%, LLM judge 30%, guess that picks the longer message 0%. People preferred the LLM's message (181 pairs): reward model 93%, LLM judge 99%, longer-message guess 100%.](results/figures/length.png)
 
-In both groups the judge mostly picks the longer LLM message, while the reward model mostly sides with people.
+In every pair here the LLM's message is the longer one, so a rater that picked the longer message would score 0% in the first group and 100% in the second, like the gray bars. The judge is close to that pattern: it picks the LLM's longer message in 70% of the pairs where people preferred the human's. The reward model sides with people in both groups. Because the longer message is always the LLM's here, this figure alone cannot separate a preference for length from a preference for LLM-written messages; the table under RQ3 in Results separates them.
 
 ## Data
 
