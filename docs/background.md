@@ -48,7 +48,7 @@ In rough order of cost:
 
 ## Where this fits in my research
 
-My research asks when LLM-based tools and synthetic data can support valid statistical inference, with education as the main application. I treat an LLM classifier as a measurement instrument: before its output is used as data, it has to be checked against expert judgment, the way a test is. That view comes from measurement work on teacher knowledge. I was the measurement lead on an NSF-funded project that used the MKT-G assessment of mathematical knowledge for teaching geometry, where I ran the growth and linking analyses (Bardelli et al., 2020).
+My research asks when LLM-based tools and synthetic data can support valid statistical inference, with education as the main application. I treat an LLM classifier as a measurement instrument: before its output is used as data, it has to be checked against expert judgment, the way a test is. That view comes from measurement work on teacher knowledge. On an NSF-funded project I took over the MKT-G assessment of mathematical knowledge for teaching geometry and ran its growth and linking analyses (Bardelli et al., 2020).
 
 The other projects ask the same question of different tools and data:
 
